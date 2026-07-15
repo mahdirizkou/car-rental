@@ -1,0 +1,205 @@
+# 🚗 Car Rental Website (Next.js + WhatsApp Booking)
+
+A complete, production-ready car rental website. Visitors browse the fleet and
+book in under three clicks — every booking is completed through **WhatsApp**, so
+there's **no payment gateway and no database** to manage.
+
+Built with **Next.js 14 (App Router)**, **TypeScript**, and **Tailwind CSS**.
+Fully server-rendered for SEO, mobile-first, and ready to deploy on **Vercel**.
+
+---
+
+## ✨ Features
+
+- **WhatsApp booking system** — booking modal with live price estimate, date
+  validation, and pre-filled `wa.me` deep links. Floating pulse button on every
+  page, plus header/footer quick links.
+- **Fleet management without a database** — all cars live in a single, heavily
+  commented file (`data/cars.ts`). Add a car by copying one block.
+- **Complete SEO** — SSR/SSG, per-page meta titles & descriptions, canonical
+  URLs, Open Graph/Twitter cards, auto `sitemap.xml` + `robots.txt`, JSON-LD
+  structured data (AutoRental, Product/Offer, FAQPage, BreadcrumbList, Review,
+  Article), keyword-rich slugs, and breadcrumbs.
+- **Core Web Vitals optimized** — `next/image` (AVIF/WebP, lazy loading), font
+  optimization, no layout shift.
+- **Pages** — Home, Fleet (`/cars`), Car detail (`/cars/[slug]`), Services,
+  About, Contact (with map + WhatsApp form), FAQ, Blog (`/blog` + articles),
+  Terms, Privacy, and a custom 404.
+- **Accessible & responsive** — keyboard navigable, ARIA labels, focus rings,
+  reduced-motion support, mobile-first layouts.
+- **Google Analytics 4** — fires a `whatsapp_booking_click` conversion event
+  (with the car name) on every WhatsApp click.
+- **i18n-ready** — English by default; the `lang`/`dir` attributes and RTL CSS
+  hooks are in place for adding French and Arabic later.
+
+---
+
+## 🚀 Run locally
+
+**Prerequisites:** [Node.js](https://nodejs.org/) 18.17 or newer (this includes
+`npm`).
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Create your local environment file
+cp .env.local.example .env.local   # Windows PowerShell: copy .env.local.example .env.local
+
+# 3. Open .env.local and set at least NEXT_PUBLIC_WHATSAPP_NUMBER
+
+# 4. Start the dev server
+npm run dev
+```
+
+Then open **http://localhost:3000**.
+
+Other scripts:
+
+```bash
+npm run build       # production build
+npm run start       # run the production build
+npm run lint        # lint
+npm run type-check  # TypeScript check (no emit)
+```
+
+---
+
+## 📱 How to change the WhatsApp number
+
+The number is configured in **one place**. Set it in `.env.local`:
+
+```env
+# Full international format, DIGITS ONLY — no "+", no spaces, no dashes.
+# Example for Morocco (+212 612345678):
+NEXT_PUBLIC_WHATSAPP_NUMBER=212612345678
+```
+
+Restart the dev server after changing it. On Vercel, set the same variable in
+**Project → Settings → Environment Variables**.
+
+> Everything else about your business (name, phone, address, opening hours,
+> currency, city, social links, pickup locations, rental conditions) lives in
+> **`data/config.ts`** — edit that one file to rebrand the whole site.
+
+---
+
+## ➕ How to add or edit a car
+
+Open **`data/cars.ts`**. To add a car:
+
+1. Copy one whole car block — everything from `{` to `},`.
+2. Paste it at the end of the list (before the closing `];`).
+3. Change the values. Key rules:
+   - `id` — any unique text (e.g. `"car-09"`).
+   - `slug` — lowercase words separated by dashes; this becomes the URL, so make
+     it keyword-rich, e.g. `"rent-kia-picanto-casablanca"`. Must be **unique**.
+   - `category` — one of `economy` | `suv` | `luxury` | `van`.
+   - `transmission` — `manual` | `automatic`.
+   - `fuel` — `petrol` | `diesel` | `hybrid` | `electric`.
+   - `images` — first image is the thumbnail; give every image descriptive
+     `alt` text (good for Google).
+   - `pricePerDay` — keep it equal to `tieredPricing.days1to3`.
+   - `featured` — `true` shows it on the homepage. `available: false` hides the
+     booking button.
+4. Save. The car, its detail page, sitemap entry, and structured data all update
+   automatically.
+
+**Images:** the seed data uses Unsplash placeholder photos. For production, put
+your own photos in the `public/` folder (e.g. `public/cars/duster-1.jpg`) and set
+`src: '/cars/duster-1.jpg'`. If you host images on another domain, add that
+domain to `images.remotePatterns` in `next.config.mjs`.
+
+**Reviews:** edit `data/reviews.ts`. ⚠️ Only add **real** reviews — the site
+generates Review/AggregateRating schema from them, and fake reviews violate
+Google's guidelines. Empty the array and the ratings/schema hide themselves.
+
+**FAQs / Services / Blog:** edit `data/faq.ts`, `data/services.ts`,
+`data/blog.ts` the same way (copy a block, edit the text).
+
+---
+
+## ☁️ Deploy on Vercel
+
+1. Push this project to a GitHub/GitLab/Bitbucket repository.
+2. Go to [vercel.com](https://vercel.com), click **Add New → Project**, and
+   import the repository. Vercel auto-detects Next.js — no config needed.
+3. Under **Environment Variables**, add:
+   - `NEXT_PUBLIC_WHATSAPP_NUMBER` — your number (digits only).
+   - `NEXT_PUBLIC_SITE_URL` — your final URL, e.g. `https://www.yoursite.com`
+     (no trailing slash). Important for correct canonical URLs & sitemap.
+   - `NEXT_PUBLIC_GA_MEASUREMENT_ID` — your GA4 ID (optional, e.g. `G-XXXX`).
+4. Click **Deploy**. Add your custom domain under **Settings → Domains**.
+
+After deploying, set `NEXT_PUBLIC_SITE_URL` to the custom domain and redeploy so
+all SEO URLs point to the right place.
+
+---
+
+## ✅ Google Search Console checklist
+
+After your site is live:
+
+- [ ] Go to [Google Search Console](https://search.google.com/search-console)
+      and add your property (use the **Domain** option and verify via DNS, or
+      the **URL prefix** option).
+- [ ] Confirm `NEXT_PUBLIC_SITE_URL` matches your live domain, then redeploy.
+- [ ] Open `https://yourdomain.com/robots.txt` and `https://yourdomain.com/sitemap.xml`
+      in a browser to confirm they load.
+- [ ] In Search Console → **Sitemaps**, submit `sitemap.xml`.
+- [ ] Use **URL Inspection** on your homepage and a car page → **Request
+      indexing**.
+- [ ] Validate your structured data with the
+      [Rich Results Test](https://search.google.com/test/rich-results)
+      (test the homepage, a car page, and the FAQ page).
+- [ ] Create/claim your **Google Business Profile** and make sure the business
+      name, address, and phone (NAP) exactly match `data/config.ts`.
+- [ ] (Recommended) Connect GA4 and Search Console, and check Core Web Vitals in
+      [PageSpeed Insights](https://pagespeed.web.dev/).
+
+---
+
+## 🌍 Enabling French / Arabic (later)
+
+The structure is ready for internationalization:
+
+- The default language is set in `app/layout.tsx` via `<html lang="en" dir="ltr">`.
+- For Arabic (RTL), switch to `dir="rtl"` — Tailwind logical utilities and the
+  `.rtl-flip` helper in `globals.css` handle most flipping.
+- To fully translate, move user-facing strings into locale files and add the
+  Next.js App Router i18n routing (e.g. `/fr`, `/ar`). The data files and
+  components are already centralized to make this straightforward.
+
+---
+
+## 📁 Project structure
+
+```
+app/                     # Pages (App Router) + sitemap, robots, manifest, OG image
+  cars/[slug]/           # Dynamic car detail pages (SSG)
+  blog/[slug]/           # Dynamic blog articles (SSG)
+components/
+  booking/               # WhatsApp buttons, booking modal, sticky bar
+  cars/                  # Car card, gallery, filterable fleet browser, skeletons
+  contact/               # WhatsApp contact form
+  home/                  # Hero, quick-book, featured, testimonials, FAQ, CTA
+  layout/                # Header, Footer
+  seo/                   # JSON-LD injector
+  ui/                    # Icons, breadcrumbs, trust badges, accordion
+data/                    # ⭐ EDIT THESE: config, cars, reviews, faq, services, blog
+lib/                     # pricing, whatsapp, seo, jsonld, analytics helpers
+types/                   # Shared TypeScript types
+```
+
+---
+
+## 🛠️ Tech stack
+
+- **Next.js 14** (App Router, Server Components, SSG)
+- **TypeScript**
+- **Tailwind CSS**
+- No database, no backend — WhatsApp handles bookings.
+
+---
+
+Made with ❤️ for fast, no-friction car rental bookings.
