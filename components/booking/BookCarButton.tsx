@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import type { Car } from '@/types';
+import type { Locale } from '@/i18n/config';
+import { getDictionary } from '@/i18n/getDictionary';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { WhatsAppIcon } from '@/components/ui/icons';
 
@@ -11,6 +13,7 @@ import { WhatsAppIcon } from '@/components/ui/icons';
  */
 interface BookCarButtonProps {
   car: Car;
+  locale: Locale;
   label?: string;
   className?: string;
   trackingLocation: string;
@@ -18,16 +21,19 @@ interface BookCarButtonProps {
 
 export function BookCarButton({
   car,
-  label = 'Book on WhatsApp',
+  locale,
+  label,
   className = 'btn-whatsapp',
   trackingLocation,
 }: BookCarButtonProps) {
+  const dict = getDictionary(locale);
   const [open, setOpen] = useState(false);
+  const text = label ?? dict.common.bookOnWhatsApp;
 
   if (!car.available) {
     return (
       <button type="button" disabled className="btn-outline cursor-not-allowed">
-        Currently unavailable
+        {dict.common.currentlyUnavailable}
       </button>
     );
   }
@@ -39,15 +45,16 @@ export function BookCarButton({
         className={className}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        aria-label={`Book ${car.name} on WhatsApp`}
+        aria-label={`${text} — ${car.name}`}
       >
         <WhatsAppIcon className="h-5 w-5" />
-        {label}
+        {text}
       </button>
       <BookingModal
         car={car}
         open={open}
         onClose={() => setOpen(false)}
+        locale={locale}
         trackingLocation={trackingLocation}
       />
     </>

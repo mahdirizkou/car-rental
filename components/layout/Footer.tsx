@@ -1,21 +1,18 @@
 import Link from 'next/link';
 import { siteConfig } from '@/data/config';
 import { getCategories } from '@/data/cars';
+import type { Locale } from '@/i18n/config';
+import { getDictionary } from '@/i18n/getDictionary';
+import { format, localizedPath } from '@/i18n';
 import { genericInquiryMessage, buildWhatsAppLink } from '@/lib/whatsapp';
 import { PhoneIcon, MailIcon, MapPinIcon, WhatsAppIcon } from '@/components/ui/icons';
-
-const categoryLabels: Record<string, string> = {
-  economy: 'Economy Cars',
-  suv: 'SUVs',
-  luxury: 'Luxury Cars',
-  van: 'Vans & 7-Seaters',
-};
 
 /**
  * Site footer with NAP (name, address, phone — consistent for local SEO),
  * quick links, category links (internal linking for SEO), and legal links.
  */
-export function Footer() {
+export function Footer({ locale }: { locale: Locale }) {
+  const dict = getDictionary(locale);
   const year = new Date().getFullYear();
   const categories = getCategories();
 
@@ -25,20 +22,17 @@ export function Footer() {
         {/* Brand + NAP */}
         <div>
           <div className="flex items-center gap-2 text-lg font-extrabold text-white">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600">
-              🚗
-            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600">🚗</span>
             {siteConfig.brand}
           </div>
           <p className="mt-4 text-sm leading-relaxed text-slate-400">
-            {siteConfig.tagline}
+            {siteConfig.tagline[locale] ?? siteConfig.tagline.en}
           </p>
           <address className="mt-5 space-y-2 text-sm not-italic">
             <p className="flex items-start gap-2">
               <MapPinIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary-400" />
               <span>
-                {siteConfig.address.street}, {siteConfig.address.city}{' '}
-                {siteConfig.address.postalCode}, {siteConfig.address.country}
+                {siteConfig.address.street}, {siteConfig.address.city} {siteConfig.address.postalCode}, {siteConfig.address.country}
               </span>
             </p>
             <p className="flex items-center gap-2">
@@ -57,33 +51,26 @@ export function Footer() {
         </div>
 
         {/* Company links */}
-        <nav aria-label="Footer navigation">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">
-            Company
-          </h2>
+        <nav aria-label={dict.footer.company}>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">{dict.footer.company}</h2>
           <ul className="mt-4 space-y-2.5 text-sm">
-            <li><Link href="/cars" className="hover:text-white">Our Fleet</Link></li>
-            <li><Link href="/services" className="hover:text-white">Services</Link></li>
-            <li><Link href="/about" className="hover:text-white">About Us</Link></li>
-            <li><Link href="/blog" className="hover:text-white">Blog</Link></li>
-            <li><Link href="/faq" className="hover:text-white">FAQ</Link></li>
-            <li><Link href="/contact" className="hover:text-white">Contact</Link></li>
+            <li><Link href={localizedPath(locale, '/cars')} className="hover:text-white">{dict.nav.fleet}</Link></li>
+            <li><Link href={localizedPath(locale, '/services')} className="hover:text-white">{dict.nav.services}</Link></li>
+            <li><Link href={localizedPath(locale, '/about')} className="hover:text-white">{dict.nav.about}</Link></li>
+            <li><Link href={localizedPath(locale, '/blog')} className="hover:text-white">{dict.nav.blog}</Link></li>
+            <li><Link href={localizedPath(locale, '/faq')} className="hover:text-white">{dict.nav.faq}</Link></li>
+            <li><Link href={localizedPath(locale, '/contact')} className="hover:text-white">{dict.nav.contact}</Link></li>
           </ul>
         </nav>
 
         {/* Category links (internal linking for SEO) */}
-        <nav aria-label="Car categories">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">
-            Browse Cars
-          </h2>
+        <nav aria-label={dict.footer.browseCars}>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">{dict.footer.browseCars}</h2>
           <ul className="mt-4 space-y-2.5 text-sm">
             {categories.map((cat) => (
               <li key={cat}>
-                <Link
-                  href={`/cars?category=${cat}`}
-                  className="hover:text-white"
-                >
-                  {categoryLabels[cat] ?? cat}
+                <Link href={`${localizedPath(locale, '/cars')}?category=${cat}`} className="hover:text-white">
+                  {dict.categoriesPlural[cat]}
                 </Link>
               </li>
             ))}
@@ -92,33 +79,27 @@ export function Footer() {
 
         {/* Contact / legal */}
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">
-            Get in touch
-          </h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">{dict.footer.getInTouch}</h2>
           <a
-            href={buildWhatsAppLink(genericInquiryMessage())}
+            href={buildWhatsAppLink(genericInquiryMessage(dict.wa))}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-whatsapp mt-4 w-full"
           >
             <WhatsAppIcon className="h-5 w-5" />
-            WhatsApp us
+            {dict.header.whatsappCta}
           </a>
           <ul className="mt-6 space-y-2.5 text-sm">
-            <li><Link href="/terms" className="hover:text-white">Terms &amp; Conditions</Link></li>
-            <li><Link href="/privacy" className="hover:text-white">Privacy Policy</Link></li>
+            <li><Link href={localizedPath(locale, '/terms')} className="hover:text-white">{dict.footer.terms}</Link></li>
+            <li><Link href={localizedPath(locale, '/privacy')} className="hover:text-white">{dict.footer.privacy}</Link></li>
           </ul>
         </div>
       </div>
 
       <div className="border-t border-slate-800">
         <div className="container-page flex flex-col items-center justify-between gap-2 py-6 text-xs text-slate-500 sm:flex-row">
-          <p>
-            © {year} {siteConfig.brand}. All rights reserved.
-          </p>
-          <p>
-            Car rental in {siteConfig.city}, {siteConfig.country}.
-          </p>
+          <p>{format(dict.footer.rights, { year, brand: siteConfig.brand })}</p>
+          <p>{format(dict.footer.cityLine, { city: siteConfig.city, country: siteConfig.country })}</p>
         </div>
       </div>
     </footer>

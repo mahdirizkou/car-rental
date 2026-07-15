@@ -38,7 +38,7 @@ export function WhatsAppButton({
       target="_blank"
       rel="noopener noreferrer"
       className={className}
-      aria-label={`${label} (opens WhatsApp in a new tab)`}
+      aria-label={label}
       onClick={() => trackWhatsAppClick(trackingName, trackingLocation)}
     >
       {!hideIcon && <WhatsAppIcon className="h-5 w-5" />}

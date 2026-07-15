@@ -1,19 +1,27 @@
 import type { Metadata } from 'next';
 import { siteConfig } from '@/data/config';
+import type { Locale } from '@/i18n/config';
+import { locales, defaultLocale, localeOgLocale } from '@/i18n/config';
 
 /**
  * -----------------------------------------------------------------------------
  * SEO HELPERS
  * -----------------------------------------------------------------------------
- * Builds Next.js Metadata objects (title, description, canonical, Open Graph,
- * Twitter cards) from a small set of inputs so every page stays consistent.
+ * Builds Next.js Metadata objects (title, description, canonical, hreflang
+ * alternates, Open Graph, Twitter cards) from a small set of inputs so every
+ * page stays consistent and correctly localized across /en, /fr and /ar.
  * -----------------------------------------------------------------------------
  */
 
 interface PageMetaInput {
   title: string;
   description: string;
-  /** Path only, e.g. "/cars" or "/cars/rent-dacia-duster-casablanca". */
+  /** Current locale of the page. */
+  locale: Locale;
+  /**
+   * Path WITHOUT the locale prefix, e.g. '' for home, '/cars', or
+   * '/cars/rent-dacia-duster-casablanca'.
+   */
   path: string;
   /** Optional absolute or /public image for OG/Twitter. */
   image?: string;
@@ -24,15 +32,20 @@ interface PageMetaInput {
 export function buildMetadata({
   title,
   description,
+  locale,
   path,
   image,
   noindex,
 }: PageMetaInput): Metadata {
-  const url = `${siteConfig.url}${path}`;
+  const canonical = `${siteConfig.url}/${locale}${path}`;
 
-  // If a page provides its own image (e.g. a car photo), use it. Otherwise we
-  // leave `images` undefined so Next.js falls back to the generated default
-  // from app/opengraph-image.tsx.
+  // hreflang alternates: one localized URL per language + x-default.
+  const languages: Record<string, string> = {};
+  for (const loc of locales) {
+    languages[loc] = `${siteConfig.url}/${loc}${path}`;
+  }
+  languages['x-default'] = `${siteConfig.url}/${defaultLocale}${path}`;
+
   const absoluteImage = image
     ? image.startsWith('http')
       ? image
@@ -44,19 +57,22 @@ export function buildMetadata({
     : undefined;
 
   return {
-    title,
+    // `absolute` bypasses the layout's title template, since our page titles
+    // already include the brand — this prevents a doubled "| Brand" suffix.
+    title: { absolute: title },
     description,
     alternates: {
-      canonical: url,
+      canonical,
+      languages,
     },
     robots: noindex ? { index: false, follow: true } : undefined,
     openGraph: {
       title,
       description,
-      url,
+      url: canonical,
       siteName: siteConfig.brand,
       type: 'website',
-      locale: 'en_US',
+      locale: localeOgLocale[locale],
       ...(images ? { images } : {}),
     },
     twitter: {
@@ -69,8 +85,9 @@ export function buildMetadata({
 }
 
 /**
- * Meta-title template: "Rent {Car Name} in {City} — From {Price}/day | {Brand}"
- * Kept under ~60 chars where possible.
+ * Meta-title template: "Rent {Car Name} in {City} — From {Price}/day"
+ * Kept under ~60 chars where possible. (Localized variants are passed in by
+ * the car page using the dictionary.)
  */
 export function carMetaTitle(carName: string, price: number): string {
   return `Rent ${carName} in ${siteConfig.city} — From ${price} ${siteConfig.currency}/day`;

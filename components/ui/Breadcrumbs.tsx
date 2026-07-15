@@ -41,7 +41,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
                 </span>
               )}
               {!isLast && (
-                <ChevronRightIcon className="h-4 w-4 text-slate-300" />
+                <ChevronRightIcon className="h-4 w-4 text-slate-300 rtl:rotate-180" />
               )}
             </li>
           );

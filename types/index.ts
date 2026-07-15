@@ -5,8 +5,15 @@
  * These describe the shape of the data used across the site. You normally do
  * not need to touch this file to add cars — just follow the shape in
  * `data/cars.ts`. TypeScript will warn you if a required field is missing.
+ *
+ * The site is trilingual (English / French / Arabic). Any text a visitor reads
+ * is a `LocalizedText` object: { en: '…', fr: '…', ar: '…' }. Lists of text use
+ * `LocalizedList`: { en: ['…'], fr: ['…'], ar: ['…'] }. See i18n/index.ts.
  * -----------------------------------------------------------------------------
  */
+
+export type { LocalizedText, LocalizedList } from '@/i18n';
+import type { LocalizedText, LocalizedList } from '@/i18n';
 
 export type CarCategory = 'economy' | 'suv' | 'luxury' | 'van';
 export type Transmission = 'manual' | 'automatic';
@@ -28,8 +35,8 @@ export interface TieredPricing {
 export interface CarImage {
   /** Image URL (remote CDN or a path inside /public). */
   src: string;
-  /** Descriptive alt text — important for SEO and accessibility. */
-  alt: string;
+  /** Descriptive alt text per language — important for SEO and accessibility. */
+  alt: LocalizedText;
 }
 
 export interface Car {
@@ -59,10 +66,10 @@ export interface Car {
   featured: boolean;
   /** Available for booking (false hides the book button / shows "unavailable"). */
   available: boolean;
-  /** Short marketing blurb shown on the detail page. */
-  description: string;
-  /** Bullet-point highlights shown on the detail page. */
-  highlights: string[];
+  /** Short marketing blurb shown on the detail page (per language). */
+  description: LocalizedText;
+  /** Bullet-point highlights shown on the detail page (per language). */
+  highlights: LocalizedList;
 }
 
 export interface Review {
@@ -71,36 +78,36 @@ export interface Review {
   /** 1–5 */
   rating: number;
   date: string; // ISO date, e.g. "2026-06-12"
-  text: string;
-  /** Optional: which car / service they rented. */
+  text: LocalizedText;
+  /** Optional: which car / service they rented (proper name, not translated). */
   car?: string;
 }
 
 export interface FaqItem {
-  question: string;
-  answer: string;
+  question: LocalizedText;
+  answer: LocalizedText;
 }
 
 export interface Service {
   id: string;
-  title: string;
+  title: LocalizedText;
   slug: string;
   icon: string; // emoji or short label used by the icon renderer
-  shortDescription: string;
-  description: string;
-  features: string[];
+  shortDescription: LocalizedText;
+  description: LocalizedText;
+  features: LocalizedList;
 }
 
 export interface BlogPost {
   slug: string;
-  title: string;
-  excerpt: string;
+  title: LocalizedText;
+  excerpt: LocalizedText;
   /** ISO date */
   date: string;
   author: string;
   coverImage: CarImage;
-  /** Simple paragraphs of body copy (kept plain for easy editing). */
-  content: string[];
+  /** Paragraphs of body copy per language (kept plain for easy editing). */
+  content: LocalizedList;
   /** Estimated reading time in minutes. */
   readingTime: number;
 }

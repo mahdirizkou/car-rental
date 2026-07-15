@@ -1,16 +1,21 @@
 'use client';
 
 import { useState } from 'react';
+import type { Locale } from '@/i18n/config';
+import { getDictionary } from '@/i18n/getDictionary';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { trackWhatsAppClick } from '@/lib/analytics';
 import { WhatsAppIcon } from '@/components/ui/icons';
 
 /**
  * Contact form that submits via WhatsApp (no backend needed). It composes the
- * fields into a message and opens the chat — consistent with the site's
- * WhatsApp-first booking model.
+ * fields into a message in the current language and opens the chat.
  */
-export function ContactForm() {
+export function ContactForm({ locale }: { locale: Locale }) {
+  const dict = getDictionary(locale);
+  const t = dict.contact;
+  const wa = dict.wa;
+
   const [name, setName] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -21,10 +26,10 @@ export function ContactForm() {
     e.preventDefault();
     if (!isValid) return;
     const text = [
-      'Hello! I have an enquiry:',
-      `👤 Name: ${name}`,
-      subject.trim() ? `📌 Subject: ${subject}` : '',
-      `💬 Message: ${message}`,
+      wa.contactIntro,
+      `👤 ${wa.name}: ${name}`,
+      subject.trim() ? `📌 ${wa.contactSubject}: ${subject}` : '',
+      `💬 ${wa.contactMessage}: ${message}`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -36,52 +41,27 @@ export function ContactForm() {
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <div>
         <label htmlFor="cf-name" className="mb-1 block text-sm font-medium text-slate-700">
-          Your name
+          {t.yourName}
         </label>
-        <input
-          id="cf-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="input"
-          autoComplete="name"
-          required
-        />
+        <input id="cf-name" type="text" value={name} onChange={(e) => setName(e.target.value)} className="input" autoComplete="name" required />
       </div>
       <div>
         <label htmlFor="cf-subject" className="mb-1 block text-sm font-medium text-slate-700">
-          Subject (optional)
+          {t.subject}
         </label>
-        <input
-          id="cf-subject"
-          type="text"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          className="input"
-          placeholder="e.g. Booking enquiry"
-        />
+        <input id="cf-subject" type="text" value={subject} onChange={(e) => setSubject(e.target.value)} className="input" placeholder={t.subjectPlaceholder} />
       </div>
       <div>
         <label htmlFor="cf-message" className="mb-1 block text-sm font-medium text-slate-700">
-          Message
+          {t.message}
         </label>
-        <textarea
-          id="cf-message"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          rows={4}
-          className="input resize-none"
-          placeholder="How can we help?"
-          required
-        />
+        <textarea id="cf-message" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} className="input resize-none" placeholder={t.messagePlaceholder} required />
       </div>
       <button type="submit" disabled={!isValid} className="btn-whatsapp w-full">
         <WhatsAppIcon className="h-5 w-5" />
-        Send via WhatsApp
+        {t.sendViaWhatsApp}
       </button>
-      <p className="text-center text-xs text-slate-400">
-        Your message opens in WhatsApp — the fastest way to reach us.
-      </p>
+      <p className="text-center text-xs text-slate-400">{t.formNote}</p>
     </form>
   );
 }

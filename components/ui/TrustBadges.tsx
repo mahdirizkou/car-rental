@@ -1,32 +1,20 @@
+import type { Locale } from '@/i18n/config';
+import { getDictionary } from '@/i18n/getDictionary';
 import { ShieldIcon, CheckIcon, ClockIcon, TagIcon } from '@/components/ui/icons';
-
-const badges = [
-  {
-    icon: ShieldIcon,
-    title: 'Full Insurance',
-    description: 'Collision & theft cover included on every rental.',
-  },
-  {
-    icon: CheckIcon,
-    title: 'Free Cancellation',
-    description: 'Plans changed? Cancel any time at no cost.',
-  },
-  {
-    icon: ClockIcon,
-    title: '24/7 Support',
-    description: 'Reach us any time, day or night, on WhatsApp.',
-  },
-  {
-    icon: TagIcon,
-    title: 'No Hidden Fees',
-    description: 'The price you see is the price you pay.',
-  },
-];
 
 /**
  * Row of trust badges shown on the homepage and car pages to build confidence.
  */
-export function TrustBadges() {
+export function TrustBadges({ locale }: { locale: Locale }) {
+  const t = getDictionary(locale).trust;
+
+  const badges = [
+    { icon: ShieldIcon, title: t.insuranceTitle, description: t.insuranceDesc },
+    { icon: CheckIcon, title: t.cancellationTitle, description: t.cancellationDesc },
+    { icon: ClockIcon, title: t.supportTitle, description: t.supportDesc },
+    { icon: TagIcon, title: t.noFeesTitle, description: t.noFeesDesc },
+  ];
+
   return (
     <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {badges.map((badge) => (
@@ -38,9 +26,7 @@ export function TrustBadges() {
             <badge.icon className="h-6 w-6" />
           </span>
           <h3 className="text-sm font-semibold text-slate-900">{badge.title}</h3>
-          <p className="text-xs leading-relaxed text-slate-500">
-            {badge.description}
-          </p>
+          <p className="text-xs leading-relaxed text-slate-500">{badge.description}</p>
         </li>
       ))}
     </ul>

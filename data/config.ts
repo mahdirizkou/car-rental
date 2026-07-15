@@ -15,8 +15,12 @@ export const siteConfig = {
   /** Your brand / company name. Appears in the logo, titles, and schema. */
   brand: 'Atlas Car Rental',
 
-  /** One-line tagline used in the hero and meta descriptions. */
-  tagline: 'Affordable car rental in Casablanca — book in seconds on WhatsApp',
+  /** One-line tagline (per language) used in the hero and meta descriptions. */
+  tagline: {
+    en: 'Affordable car rental in Casablanca — book in seconds on WhatsApp',
+    fr: 'Location de voiture abordable à Casablanca — réservez en quelques secondes sur WhatsApp',
+    ar: 'تأجير سيارات بأسعار مناسبة في الدار البيضاء — احجز في ثوانٍ عبر واتساب',
+  },
 
   /** The city you primarily operate in (used throughout copy + local SEO). */
   city: 'Casablanca',
@@ -88,21 +92,45 @@ export const siteConfig = {
   /** Default social share image (place a 1200x630 image in /public). */
   ogImage: '/og-image.jpg',
 
-  /** Pickup / drop-off locations offered in the booking form dropdown. */
+  /** Pickup / drop-off locations offered in the booking form dropdown (per language). */
   locations: [
-    'Office (Downtown Casablanca)',
-    'Mohammed V Airport (CMN)',
-    'Hotel Delivery',
-    'Casablanca Train Station',
-  ] as const,
+    {
+      en: 'Office (Downtown Casablanca)',
+      fr: 'Agence (centre de Casablanca)',
+      ar: 'المكتب (وسط الدار البيضاء)',
+    },
+    {
+      en: 'Mohammed V Airport (CMN)',
+      fr: 'Aéroport Mohammed V (CMN)',
+      ar: 'مطار محمد الخامس (CMN)',
+    },
+    {
+      en: 'Hotel Delivery',
+      fr: 'Livraison à l’hôtel',
+      ar: 'التوصيل إلى الفندق',
+    },
+    {
+      en: 'Casablanca Train Station',
+      fr: 'Gare de Casablanca',
+      ar: 'محطة قطار الدار البيضاء',
+    },
+  ],
 
   /** Rental conditions shown on every car detail page. */
   rentalConditions: {
     minAge: 21,
     minLicenseYears: 1,
     deposit: 3000, // in `currency`
-    mileagePolicy: 'Unlimited mileage on all rentals',
-    fuelPolicy: 'Full-to-full: return with a full tank',
+    mileagePolicy: {
+      en: 'Unlimited mileage on all rentals',
+      fr: 'Kilométrage illimité sur toutes les locations',
+      ar: 'مسافة غير محدودة على جميع التأجيرات',
+    },
+    fuelPolicy: {
+      en: 'Full-to-full: return with a full tank',
+      fr: 'Plein à plein : rendez le véhicule avec le plein',
+      ar: 'ممتلئ إلى ممتلئ: أعِد السيارة بخزّان ممتلئ',
+    },
   },
 } as const;
 

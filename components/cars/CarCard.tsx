@@ -2,24 +2,29 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Car } from '@/types';
 import { siteConfig } from '@/data/config';
+import type { Locale } from '@/i18n/config';
+import { getDictionary } from '@/i18n/getDictionary';
+import { pick, localizedPath } from '@/i18n';
 import { formatPrice } from '@/lib/pricing';
 import { BookCarButton } from '@/components/booking/BookCarButton';
 import { UsersIcon, GearIcon, FuelIcon, LuggageIcon } from '@/components/ui/icons';
 
-const categoryLabels: Record<Car['category'], string> = {
-  economy: 'Economy',
-  suv: 'SUV',
-  luxury: 'Luxury',
-  van: 'Van',
-};
-
 /**
  * A single car card for the fleet grid and featured section. Shows the photo,
  * name, key specs, price/day, and a "Book on WhatsApp" button. The whole card
- * (except the button) links to the detail page for internal linking + SEO.
+ * (except the button) links to the localized detail page for internal linking.
  */
-export function CarCard({ car, priority = false }: { car: Car; priority?: boolean }) {
-  const detailUrl = `/cars/${car.slug}`;
+export function CarCard({
+  car,
+  locale,
+  priority = false,
+}: {
+  car: Car;
+  locale: Locale;
+  priority?: boolean;
+}) {
+  const dict = getDictionary(locale);
+  const detailUrl = localizedPath(locale, `/cars/${car.slug}`);
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
@@ -27,19 +32,19 @@ export function CarCard({ car, priority = false }: { car: Car; priority?: boolea
       <Link href={detailUrl} className="relative block aspect-[16/10] overflow-hidden bg-slate-100">
         <Image
           src={car.images[0].src}
-          alt={car.images[0].alt}
+          alt={pick(car.images[0].alt, locale)}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           className="object-cover transition-transform duration-300 group-hover:scale-105"
           priority={priority}
           loading={priority ? undefined : 'lazy'}
         />
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm">
-          {categoryLabels[car.category]}
+        <span className="absolute start-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm">
+          {dict.categories[car.category]}
         </span>
         {!car.available && (
-          <span className="absolute right-3 top-3 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-semibold text-white">
-            Unavailable
+          <span className="absolute end-3 top-3 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-semibold text-white">
+            {dict.common.unavailable}
           </span>
         )}
       </Link>
@@ -52,11 +57,11 @@ export function CarCard({ car, priority = false }: { car: Car; priority?: boolea
               {car.name}
             </Link>
           </h3>
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-lg font-extrabold leading-none text-primary-600">
               {formatPrice(car.pricePerDay, siteConfig.currency)}
             </p>
-            <p className="text-xs text-slate-400">per day</p>
+            <p className="text-xs text-slate-400">{dict.common.perDay}</p>
           </div>
         </div>
 
@@ -64,19 +69,19 @@ export function CarCard({ car, priority = false }: { car: Car; priority?: boolea
         <ul className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600">
           <li className="flex items-center gap-1.5">
             <UsersIcon className="h-4 w-4 text-slate-400" />
-            {car.seats} seats
+            {car.seats} {dict.common.seats}
           </li>
-          <li className="flex items-center gap-1.5 capitalize">
+          <li className="flex items-center gap-1.5">
             <GearIcon className="h-4 w-4 text-slate-400" />
-            {car.transmission}
+            {dict.transmission[car.transmission]}
           </li>
-          <li className="flex items-center gap-1.5 capitalize">
+          <li className="flex items-center gap-1.5">
             <FuelIcon className="h-4 w-4 text-slate-400" />
-            {car.fuel}
+            {dict.fuel[car.fuel]}
           </li>
           <li className="flex items-center gap-1.5">
             <LuggageIcon className="h-4 w-4 text-slate-400" />
-            {car.luggage} bags
+            {car.luggage} {dict.common.bags}
           </li>
         </ul>
 
@@ -84,14 +89,12 @@ export function CarCard({ car, priority = false }: { car: Car; priority?: boolea
         <div className="mt-4 flex flex-col gap-2 pt-2">
           <BookCarButton
             car={car}
+            locale={locale}
             className="btn-whatsapp w-full !py-2.5 text-sm"
             trackingLocation="car-card"
           />
-          <Link
-            href={detailUrl}
-            className="btn-outline w-full !py-2.5 text-sm"
-          >
-            View details
+          <Link href={detailUrl} className="btn-outline w-full !py-2.5 text-sm">
+            {dict.common.viewDetails}
           </Link>
         </div>
       </div>

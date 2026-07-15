@@ -1,14 +1,16 @@
 import type { Car, FaqItem, Review, BlogPost } from '@/types';
 import { siteConfig } from '@/data/config';
 import { averageRating, reviewCount, hasReviews } from '@/data/reviews';
+import type { Locale } from '@/i18n/config';
+import { pick } from '@/i18n';
 
 /**
  * -----------------------------------------------------------------------------
  * STRUCTURED DATA (JSON-LD) BUILDERS
  * -----------------------------------------------------------------------------
- * These return plain objects that get injected as <script type="application/ld+json">
- * (see components/seo/JsonLd.tsx). They help Google understand your business,
- * cars, reviews, FAQs and breadcrumbs — enabling rich results.
+ * These return plain objects injected as <script type="application/ld+json">.
+ * They take the current `locale` so the text Google reads matches the page's
+ * language.
  * -----------------------------------------------------------------------------
  */
 
@@ -28,14 +30,14 @@ const openingHoursSpec = siteConfig.openingHours.map((h) => ({
 }));
 
 /** Sitewide AutoRental / LocalBusiness schema. */
-export function localBusinessSchema() {
+export function localBusinessSchema(locale: Locale) {
   const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'AutoRental',
     '@id': `${siteConfig.url}/#business`,
     name: siteConfig.brand,
-    description: siteConfig.tagline,
-    url: siteConfig.url,
+    description: pick(siteConfig.tagline, locale),
+    url: `${siteConfig.url}/${locale}`,
     telephone: siteConfig.phone,
     email: siteConfig.email,
     image: `${siteConfig.url}${siteConfig.ogImage}`,
@@ -47,10 +49,7 @@ export function localBusinessSchema() {
       longitude: siteConfig.address.longitude,
     },
     openingHoursSpecification: openingHoursSpec,
-    areaServed: {
-      '@type': 'City',
-      name: siteConfig.city,
-    },
+    areaServed: { '@type': 'City', name: siteConfig.city },
     sameAs: Object.values(siteConfig.social).filter(Boolean),
   };
 
@@ -68,13 +67,13 @@ export function localBusinessSchema() {
 }
 
 /** Car / Product + Offer schema for a car detail page. */
-export function carSchema(car: Car) {
+export function carSchema(car: Car, locale: Locale) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: car.name,
     image: car.images.map((img) => img.src),
-    description: car.description,
+    description: pick(car.description, locale),
     brand: { '@type': 'Brand', name: car.brand },
     category: car.category,
     offers: {
@@ -84,7 +83,7 @@ export function carSchema(car: Car) {
       availability: car.available
         ? 'https://schema.org/InStock'
         : 'https://schema.org/OutOfStock',
-      url: `${siteConfig.url}/cars/${car.slug}`,
+      url: `${siteConfig.url}/${locale}/cars/${car.slug}`,
       priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
       seller: { '@id': `${siteConfig.url}/#business` },
     },
@@ -92,19 +91,19 @@ export function carSchema(car: Car) {
 }
 
 /** FAQPage schema from the FAQ list. */
-export function faqSchema(items: FaqItem[]) {
+export function faqSchema(items: FaqItem[], locale: Locale) {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     mainEntity: items.map((f) => ({
       '@type': 'Question',
-      name: f.question,
-      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      name: pick(f.question, locale),
+      acceptedAnswer: { '@type': 'Answer', text: pick(f.answer, locale) },
     })),
   };
 }
 
-/** BreadcrumbList schema. Pass an ordered list of {name, path}. */
+/** BreadcrumbList schema. Pass an ordered list of {name, path} (path includes locale). */
 export function breadcrumbSchema(crumbs: { name: string; path: string }[]) {
   return {
     '@context': 'https://schema.org',
@@ -119,30 +118,27 @@ export function breadcrumbSchema(crumbs: { name: string; path: string }[]) {
 }
 
 /** Individual Review schema objects (only used when real reviews exist). */
-export function reviewsSchema(reviews: Review[]) {
+export function reviewsSchema(reviews: Review[], locale: Locale) {
   return reviews.map((r) => ({
     '@context': 'https://schema.org',
     '@type': 'Review',
-    reviewRating: {
-      '@type': 'Rating',
-      ratingValue: r.rating,
-      bestRating: 5,
-    },
+    reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 },
     author: { '@type': 'Person', name: r.author },
     datePublished: r.date,
-    reviewBody: r.text,
+    reviewBody: pick(r.text, locale),
     itemReviewed: { '@id': `${siteConfig.url}/#business` },
   }));
 }
 
 /** Article schema for a blog post. */
-export function articleSchema(post: BlogPost) {
+export function articleSchema(post: BlogPost, locale: Locale) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Article',
-    headline: post.title,
-    description: post.excerpt,
+    headline: pick(post.title, locale),
+    description: pick(post.excerpt, locale),
     image: post.coverImage.src,
+    inLanguage: locale,
     datePublished: post.date,
     dateModified: post.date,
     author: { '@type': 'Organization', name: post.author },
@@ -154,7 +150,7 @@ export function articleSchema(post: BlogPost) {
         url: `${siteConfig.url}${siteConfig.ogImage}`,
       },
     },
-    mainEntityOfPage: `${siteConfig.url}/blog/${post.slug}`,
+    mainEntityOfPage: `${siteConfig.url}/${locale}/blog/${post.slug}`,
   };
 }
 
@@ -169,7 +165,7 @@ function currencyCode(currency: string): string {
     $: 'USD',
     '£': 'GBP',
     AED: 'AED',
-    'DH': 'MAD',
+    DH: 'MAD',
   };
   return map[currency] || currency;
 }

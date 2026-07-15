@@ -159,30 +159,59 @@ After your site is live:
 
 ---
 
-## 🌍 Enabling French / Arabic (later)
+## 🌍 Languages (English, French & Arabic)
 
-The structure is ready for internationalization:
+The site is **fully trilingual** out of the box:
 
-- The default language is set in `app/layout.tsx` via `<html lang="en" dir="ltr">`.
-- For Arabic (RTL), switch to `dir="rtl"` — Tailwind logical utilities and the
-  `.rtl-flip` helper in `globals.css` handle most flipping.
-- To fully translate, move user-facing strings into locale files and add the
-  Next.js App Router i18n routing (e.g. `/fr`, `/ar`). The data files and
-  components are already centralized to make this straightforward.
+- **Locale-prefixed URLs:** every page exists at `/en/…`, `/fr/…`, and `/ar/…`
+  (great for SEO — each language is its own indexable URL with `hreflang`
+  alternates in the `<head>` and the sitemap).
+- **Automatic detection:** visiting `/` redirects to the visitor's preferred
+  language (from a saved cookie or their browser's `Accept-Language`), handled
+  by `middleware.ts`.
+- **Language switcher** in the header lets users change language on any page; the
+  choice is remembered via a cookie.
+- **Arabic is right-to-left (RTL):** `app/[locale]/layout.tsx` sets
+  `<html lang dir>` per language, and the UI uses logical CSS (`start`/`end`,
+  `rtl:` variants) so it mirrors correctly.
+
+**Where the translations live**
+
+- **Interface text** (nav, buttons, forms, section headings): `i18n/dictionaries/`
+  — `en.ts`, `fr.ts`, `ar.ts`. `en.ts` defines the shape; the others must match
+  (TypeScript enforces it).
+- **Content** (car descriptions, FAQ, services, blog, reviews, tagline): the
+  `data/*.ts` files. Every translatable field is an object with one entry per
+  language, e.g. `{ en: 'Economy', fr: 'Économique', ar: 'اقتصادية' }`.
+
+**To edit a translation:** find the string in the matching dictionary or data
+file and change the `fr` / `ar` value. **To add a 4th language:** add its code to
+`i18n/config.ts`, create a dictionary in `i18n/dictionaries/`, and add the extra
+key to each localized field in the data files.
+
+> Tip: while translating, you can temporarily copy the English text into the
+> `fr`/`ar` slots — the site keeps working and you fill them in over time.
 
 ---
 
 ## 📁 Project structure
 
 ```
-app/                     # Pages (App Router) + sitemap, robots, manifest, OG image
-  cars/[slug]/           # Dynamic car detail pages (SSG)
-  blog/[slug]/           # Dynamic blog articles (SSG)
+app/
+  [locale]/              # All pages, per language (/en, /fr, /ar) — SSG
+    cars/[slug]/         # Dynamic car detail pages
+    blog/[slug]/         # Dynamic blog articles
+    layout.tsx           # Sets <html lang/dir>, header, footer
+  layout.tsx             # Pass-through root layout
+  sitemap.ts robots.ts manifest.ts opengraph-image.tsx   # metadata routes
+middleware.ts            # Locale detection & redirects
+i18n/                    # ⭐ Locale config + dictionaries (en/fr/ar)
 components/
   booking/               # WhatsApp buttons, booking modal, sticky bar
   cars/                  # Car card, gallery, filterable fleet browser, skeletons
   contact/               # WhatsApp contact form
   home/                  # Hero, quick-book, featured, testimonials, FAQ, CTA
+  i18n/                  # Language switcher
   layout/                # Header, Footer
   seo/                   # JSON-LD injector
   ui/                    # Icons, breadcrumbs, trust badges, accordion

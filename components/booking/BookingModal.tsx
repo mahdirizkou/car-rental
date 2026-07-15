@@ -3,6 +3,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { Car } from '@/types';
 import { siteConfig } from '@/data/config';
+import type { Locale } from '@/i18n/config';
+import { getDictionary } from '@/i18n/getDictionary';
+import { pick } from '@/i18n';
 import { estimatePrice, formatPrice } from '@/lib/pricing';
 import {
   buildBookingMessage,
@@ -21,6 +24,7 @@ interface BookingModalProps {
   car: Car;
   open: boolean;
   onClose: () => void;
+  locale: Locale;
   /** Where the modal was opened from (analytics). */
   trackingLocation: string;
 }
@@ -28,27 +32,35 @@ interface BookingModalProps {
 /**
  * Booking modal: collects the customer's details, shows a LIVE price estimate
  * from the car's tiered pricing, validates the dates, and — on submit — opens a
- * pre-filled WhatsApp chat in a new tab. No payment; booking is confirmed in chat.
+ * pre-filled WhatsApp chat (in the current language) in a new tab.
  */
 export function BookingModal({
   car,
   open,
   onClose,
+  locale,
   trackingLocation,
 }: BookingModalProps) {
+  const dict = getDictionary(locale);
+  const t = dict.bookingModal;
+  // Localized pickup/drop-off options (display text = value sent in message).
+  const locationOptions = useMemo(
+    () => siteConfig.locations.map((loc) => pick(loc, locale)),
+    [locale],
+  );
+
   const [form, setForm] = useState<BookingDetails>({
     fullName: '',
     pickupDate: '',
     returnDate: '',
-    pickupLocation: siteConfig.locations[0],
-    dropoffLocation: siteConfig.locations[0],
+    pickupLocation: locationOptions[0],
+    dropoffLocation: locationOptions[0],
     notes: '',
   });
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
 
-  // Lock body scroll + focus the first field while the modal is open.
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = 'hidden';
@@ -59,7 +71,6 @@ export function BookingModal({
     };
   }, [open]);
 
-  // Close on Escape (accessibility).
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -74,22 +85,22 @@ export function BookingModal({
     const e: Partial<Record<keyof BookingDetails, string>> = {};
     const today = todayISO();
 
-    if (!form.fullName.trim()) e.fullName = 'Please enter your name.';
+    if (!form.fullName.trim()) e.fullName = t.errName;
 
     if (!form.pickupDate) {
-      e.pickupDate = 'Choose a pickup date.';
+      e.pickupDate = t.errPast;
     } else if (form.pickupDate < today) {
-      e.pickupDate = 'Pickup date cannot be in the past.';
+      e.pickupDate = t.errPast;
     }
 
     if (!form.returnDate) {
-      e.returnDate = 'Choose a return date.';
+      e.returnDate = t.errReturn;
     } else if (form.pickupDate && form.returnDate < form.pickupDate) {
-      e.returnDate = 'Return date must be after pickup.';
+      e.returnDate = t.errReturn;
     }
 
     return e;
-  }, [form]);
+  }, [form, t]);
 
   const isValid = Object.keys(errors).length === 0;
 
@@ -105,7 +116,7 @@ export function BookingModal({
   const handleSubmit = (ev: React.FormEvent) => {
     ev.preventDefault();
     if (!isValid) return;
-    const message = buildBookingMessage(car, form);
+    const message = buildBookingMessage(car, form, dict.wa);
     trackWhatsAppClick(car.name, trackingLocation);
     window.open(buildWhatsAppLink(message), '_blank', 'noopener,noreferrer');
     onClose();
@@ -120,7 +131,6 @@ export function BookingModal({
       aria-modal="true"
       aria-labelledby="booking-modal-title"
       onMouseDown={(e) => {
-        // Close when clicking the backdrop (but not the dialog itself).
         if (e.target === e.currentTarget) onClose();
       }}
     >
@@ -131,20 +141,15 @@ export function BookingModal({
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5">
           <div>
-            <h2
-              id="booking-modal-title"
-              className="text-lg font-bold text-slate-900"
-            >
-              Book {car.name}
+            <h2 id="booking-modal-title" className="text-lg font-bold text-slate-900">
+              {t.title.replace('{name}', car.name)}
             </h2>
-            <p className="mt-0.5 text-sm text-slate-500">
-              Fill in your details — we&apos;ll confirm on WhatsApp.
-            </p>
+            <p className="mt-0.5 text-sm text-slate-500">{dict.contact.formIntro}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close booking form"
+            aria-label={t.close}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
             <CloseIcon className="h-5 w-5" />
@@ -153,24 +158,22 @@ export function BookingModal({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4 p-5" noValidate>
-          {/* Full name */}
-          <Field label="Full name" htmlFor="bk-name" error={errors.fullName}>
+          <Field label={t.fullName} htmlFor="bk-name" error={errors.fullName}>
             <input
               ref={firstFieldRef}
               id="bk-name"
               type="text"
               value={form.fullName}
               onChange={(e) => update('fullName', e.target.value)}
-              placeholder="e.g. John Smith"
+              placeholder={t.fullNamePlaceholder}
               className="input"
               autoComplete="name"
               aria-invalid={!!errors.fullName}
             />
           </Field>
 
-          {/* Dates */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Pickup date" htmlFor="bk-pickup-date" error={errors.pickupDate}>
+            <Field label={t.pickupDate} htmlFor="bk-pickup-date" error={errors.pickupDate}>
               <input
                 id="bk-pickup-date"
                 type="date"
@@ -181,7 +184,7 @@ export function BookingModal({
                 aria-invalid={!!errors.pickupDate}
               />
             </Field>
-            <Field label="Return date" htmlFor="bk-return-date" error={errors.returnDate}>
+            <Field label={t.returnDate} htmlFor="bk-return-date" error={errors.returnDate}>
               <input
                 id="bk-return-date"
                 type="date"
@@ -194,30 +197,29 @@ export function BookingModal({
             </Field>
           </div>
 
-          {/* Locations */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Pickup location" htmlFor="bk-pickup-loc">
+            <Field label={t.pickupLocation} htmlFor="bk-pickup-loc">
               <select
                 id="bk-pickup-loc"
                 value={form.pickupLocation}
                 onChange={(e) => update('pickupLocation', e.target.value)}
                 className="input"
               >
-                {siteConfig.locations.map((loc) => (
+                {locationOptions.map((loc) => (
                   <option key={loc} value={loc}>
                     {loc}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Drop-off location" htmlFor="bk-dropoff-loc">
+            <Field label={t.dropoffLocation} htmlFor="bk-dropoff-loc">
               <select
                 id="bk-dropoff-loc"
                 value={form.dropoffLocation}
                 onChange={(e) => update('dropoffLocation', e.target.value)}
                 className="input"
               >
-                {siteConfig.locations.map((loc) => (
+                {locationOptions.map((loc) => (
                   <option key={loc} value={loc}>
                     {loc}
                   </option>
@@ -226,13 +228,12 @@ export function BookingModal({
             </Field>
           </div>
 
-          {/* Notes */}
-          <Field label="Notes (optional)" htmlFor="bk-notes">
+          <Field label={t.notes} htmlFor="bk-notes">
             <textarea
               id="bk-notes"
               value={form.notes}
               onChange={(e) => update('notes', e.target.value)}
-              placeholder="e.g. need a child seat, extra driver…"
+              placeholder={t.notesPlaceholder}
               rows={2}
               className="input resize-none"
             />
@@ -242,7 +243,7 @@ export function BookingModal({
           <div className="rounded-xl bg-primary-50 p-4">
             <div className="flex items-center gap-2 text-sm font-medium text-primary-800">
               <CalendarIcon className="h-4 w-4" />
-              Estimated price
+              {t.estimate}
             </div>
             {estimate.days > 0 ? (
               <p className="mt-1 text-sm text-primary-900">
@@ -250,34 +251,20 @@ export function BookingModal({
                   {formatPrice(estimate.total, siteConfig.currency)}
                 </span>{' '}
                 <span className="text-primary-700">
-                  ({estimate.days} {estimate.days === 1 ? 'day' : 'days'} ×{' '}
+                  ({estimate.days} {estimate.days === 1 ? t.day : t.days} ×{' '}
                   {formatPrice(estimate.dailyRate, siteConfig.currency)})
                 </span>
               </p>
             ) : (
-              <p className="mt-1 text-sm text-primary-700">
-                Select your dates to see the estimated total.
-              </p>
+              <p className="mt-1 text-sm text-primary-700">{t.fillDates}</p>
             )}
-            <p className="mt-1 text-xs text-primary-600">
-              Final price confirmed on WhatsApp. Insurance included.
-            </p>
+            <p className="mt-1 text-xs text-primary-600">{dict.carDetail.included}</p>
           </div>
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={!isValid}
-            className="btn-whatsapp w-full text-base"
-          >
+          <button type="submit" disabled={!isValid} className="btn-whatsapp w-full text-base">
             <WhatsAppIcon className="h-5 w-5" />
-            Send booking on WhatsApp
+            {t.send}
           </button>
-          {!isValid && (
-            <p className="text-center text-xs text-slate-400">
-              Complete the required fields to continue.
-            </p>
-          )}
         </form>
       </div>
     </div>
