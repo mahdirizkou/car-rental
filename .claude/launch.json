@@ -6,12 +6,6 @@
       "runtimeExecutable": "C:\\Users\\user\\AppData\\Local\\Microsoft\\WinGet\\Packages\\OpenJS.NodeJS.LTS_Microsoft.Winget.Source_8wekyb3d8bbwe\\node-v24.18.0-win-x64\\node.exe",
       "runtimeArgs": ["node_modules/next/dist/bin/next", "dev", "-p", "3000"],
       "port": 3000
-    },
-    {
-      "name": "Next.js production preview (build + start)",
-      "runtimeExecutable": "C:\\Users\\user\\AppData\\Local\\Microsoft\\WinGet\\Packages\\OpenJS.NodeJS.LTS_Microsoft.Winget.Source_8wekyb3d8bbwe\\node-v24.18.0-win-x64\\node.exe",
-      "runtimeArgs": ["node_modules/next/dist/bin/next", "start", "-p", "3000"],
-      "port": 3000
     }
   ]
 }
