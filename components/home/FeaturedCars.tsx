@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getFeaturedCars } from '@/data/cars';
+import { getFeaturedCars } from '@/lib/cars';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
 import { localizedPath } from '@/i18n';
@@ -9,8 +9,8 @@ import { CarCard } from '@/components/cars/CarCard';
  * Homepage "Featured cars" section. Pulls cars flagged `featured: true` from
  * data/cars.ts. The first card is priority-loaded for better LCP.
  */
-export function FeaturedCars({ locale }: { locale: Locale }) {
-  const cars = getFeaturedCars();
+export async function FeaturedCars({ locale }: { locale: Locale }) {
+  const cars = await getFeaturedCars();
   if (cars.length === 0) return null;
   const t = getDictionary(locale);
 

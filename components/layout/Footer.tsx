@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { siteConfig } from '@/data/config';
-import { getCategories } from '@/data/cars';
+import { getCategories } from '@/lib/cars';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
 import { format, localizedPath } from '@/i18n';
@@ -11,10 +11,10 @@ import { PhoneIcon, MailIcon, MapPinIcon, WhatsAppIcon } from '@/components/ui/i
  * Site footer with NAP (name, address, phone — consistent for local SEO),
  * quick links, category links (internal linking for SEO), and legal links.
  */
-export function Footer({ locale }: { locale: Locale }) {
+export async function Footer({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const year = new Date().getFullYear();
-  const categories = getCategories();
+  const categories = await getCategories();
 
   return (
     <footer className="mt-auto border-t border-slate-200 bg-slate-900 text-slate-300">

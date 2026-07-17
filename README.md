@@ -2,10 +2,12 @@
 
 A complete, production-ready car rental website. Visitors browse the fleet and
 book in under three clicks — every booking is completed through **WhatsApp**, so
-there's **no payment gateway and no database** to manage.
+there's **no payment gateway** to manage.
 
 Built with **Next.js 14 (App Router)**, **TypeScript**, and **Tailwind CSS**.
 Fully server-rendered for SEO, mobile-first, and ready to deploy on **Vercel**.
+Includes a password-protected **Admin Dashboard** (see below) backed by a
+Prisma database (SQLite in dev, Postgres-ready for production).
 
 ---
 
@@ -14,8 +16,10 @@ Fully server-rendered for SEO, mobile-first, and ready to deploy on **Vercel**.
 - **WhatsApp booking system** — booking modal with live price estimate, date
   validation, and pre-filled `wa.me` deep links. Floating pulse button on every
   page, plus header/footer quick links.
-- **Fleet management without a database** — all cars live in a single, heavily
-  commented file (`data/cars.ts`). Add a car by copying one block.
+- **Admin Dashboard** (`/admin`) — password-protected panel to manage the fleet
+  (full CRUD with image upload), log WhatsApp bookings, track click leads, and
+  view statistics charts. Cars are stored in a database; changes appear on the
+  public site automatically via revalidation.
 - **Complete SEO** — SSR/SSG, per-page meta titles & descriptions, canonical
   URLs, Open Graph/Twitter cards, auto `sitemap.xml` + `robots.txt`, JSON-LD
   structured data (AutoRental, Product/Offer, FAQPage, BreadcrumbList, Review,
@@ -47,18 +51,27 @@ npm install
 cp .env.local.example .env.local   # Windows PowerShell: copy .env.local.example .env.local
 
 # 3. Open .env.local and set at least NEXT_PUBLIC_WHATSAPP_NUMBER
+#    (for the admin dashboard also set ADMIN_EMAIL / ADMIN_PASSWORD / AUTH_SECRET)
 
-# 4. Start the dev server
+# 4. Create the database and seed it with the example cars
+npm run db:migrate      # creates prisma/dev.db from the schema
+npm run db:seed         # imports the 8 cars from data/cars.ts
+
+# 5. Start the dev server
 npm run dev
 ```
 
-Then open **http://localhost:3000**.
+Then open **http://localhost:3000** (public site) and
+**http://localhost:3000/admin** (dashboard).
 
 Other scripts:
 
 ```bash
 npm run build       # production build
 npm run start       # run the production build
+npm run db:migrate  # apply database migrations (dev)
+npm run db:seed     # import cars from data/cars.ts into the database
+npm run db:studio   # open Prisma Studio (visual DB browser)
 npm run lint        # lint
 npm run type-check  # TypeScript check (no emit)
 ```
@@ -156,6 +169,75 @@ After your site is live:
       name, address, and phone (NAP) exactly match `data/config.ts`.
 - [ ] (Recommended) Connect GA4 and Search Console, and check Core Web Vitals in
       [PageSpeed Insights](https://pagespeed.web.dev/).
+
+---
+
+## 🔐 Admin Dashboard
+
+A password-protected admin panel at **`/admin`** for managing everything without
+touching code.
+
+### What it does
+
+- **Dashboard** — status cards (total / available / unavailable / featured cars)
+  and a colour-coded fleet status list.
+- **Cars** — full CRUD: table with thumbnails, add/edit form (all trilingual
+  fields, tiered pricing, image upload or URL), delete with confirmation, and
+  one-click availability / featured toggles. Everything is validated with **zod**.
+- **Bookings** — log bookings agreed on WhatsApp (car, customer, phone, dates,
+  status). The total price is auto-calculated with the same `lib/pricing` tier
+  logic used on the public site. WhatsApp **click leads** are captured
+  automatically so you can see interest vs. confirmed rentals.
+- **Statistics** — recharts graphs (bookings & revenue over time, most-booked
+  cars, bookings by category, leads over time) with a 7-day / 30-day / 12-month
+  filter and a clicks→bookings conversion rate.
+- **Settings** — read-only overview of the active business config and database.
+
+### How the data layer works
+
+Cars now live in a **database** (via Prisma). `data/cars.ts` is kept only as the
+**seed source**. The public site reads cars through `lib/cars.ts`, which returns
+the exact same `Car` shape as before — so SEO, JSON-LD, the sitemap, and the
+WhatsApp flow are unchanged. Public car pages use **ISR** (`revalidate = 300`),
+and every admin mutation calls `revalidatePath` so changes appear on the live
+site immediately.
+
+- **Dev:** SQLite (`prisma/dev.db`) — zero setup.
+- **Production:** swap to Postgres by changing `provider` in
+  `prisma/schema.prisma` to `postgresql` and pointing `DATABASE_URL` at your
+  Neon/Vercel database, then run `npx prisma migrate deploy`.
+
+> ⚠️ **Image uploads** write to `public/cars/uploads/`, which works locally and
+> on any persistent server. On **Vercel** the filesystem is read-only, so use
+> the **image URL** field there (or wire the upload route to Vercel Blob / S3).
+
+### Environment variables
+
+Add these to `.env` (or `.env.local`) — they are **server-side only**:
+
+```env
+DATABASE_URL="file:./dev.db"        # SQLite locally; Postgres URL in production
+ADMIN_EMAIL=admin@example.com       # login email
+ADMIN_PASSWORD=change-me-please     # login password  ← CHANGE THIS
+AUTH_SECRET=long-random-string      # signs the session cookie (openssl rand -base64 32)
+```
+
+**Default credentials** are whatever you set in `ADMIN_EMAIL` / `ADMIN_PASSWORD`
+(the example file ships with `admin@example.com` / `change-me-please` — change
+them before deploying). Sessions are a signed httpOnly cookie valid for 7 days;
+rotating `AUTH_SECRET` logs everyone out.
+
+### Setup / migrations / seed
+
+```bash
+npm run db:migrate     # create/update the database from prisma/schema.prisma
+npm run db:seed        # import the cars from data/cars.ts
+npm run db:studio      # (optional) browse the data visually
+```
+
+Then sign in at **`/admin/login`**. All `/admin/*` routes are guarded by the
+middleware (no locale prefix), and every server action / API route re-checks the
+session with `requireAdmin()`.
 
 ---
 

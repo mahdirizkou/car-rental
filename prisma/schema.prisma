@@ -1,0 +1,93 @@
+// =============================================================================
+// DATABASE SCHEMA (Prisma)
+// =============================================================================
+// Local/dev uses SQLite (a single file at prisma/dev.db — zero setup).
+// To move to Postgres (Vercel/Neon) later:
+//   1. change `provider = "sqlite"` to `provider = "postgresql"`
+//   2. set DATABASE_URL to your Postgres connection string
+//   3. run: npx prisma migrate dev
+// Nothing else in the app needs to change.
+//
+// NOTE: SQLite has no native enums, so category/transmission/fuel/status are
+// stored as strings and validated with zod (lib/validation.ts) at the edges.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Car {
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  name           String
+  brand          String
+  category       String // economy | suv | luxury | van
+  pricePerDay    Int
+  priceDays1to3  Int
+  priceDays4to7  Int
+  priceDays8plus Int
+  transmission   String // manual | automatic
+  fuel           String // petrol | diesel | hybrid | electric
+  seats          Int
+  doors          Int
+  luggage        Int
+  ac             Boolean    @default(true)
+  year           Int
+  featured       Boolean    @default(false)
+  available      Boolean    @default(true)
+
+  // Trilingual marketing copy
+  descriptionEn  String
+  descriptionFr  String
+  descriptionAr  String
+
+  // JSON-encoded string arrays per language, e.g. '["Great range","..."]'
+  highlightsEn   String     @default("[]")
+  highlightsFr   String     @default("[]")
+  highlightsAr   String     @default("[]")
+
+  images         CarImage[]
+  bookings       Booking[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model CarImage {
+  id    String @id @default(cuid())
+  src   String
+  altEn String
+  altFr String
+  altAr String
+  order Int    @default(0)
+  carId String
+  car   Car    @relation(fields: [carId], references: [id], onDelete: Cascade)
+}
+
+model Booking {
+  id           String   @id @default(cuid())
+  carId        String
+  car          Car      @relation(fields: [carId], references: [id], onDelete: Cascade)
+  customerName String
+  phone        String
+  startDate    DateTime
+  endDate      DateTime
+  totalPrice   Int
+  status       String   @default("pending") // pending | confirmed | completed | cancelled
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// A WhatsApp click lead — logged automatically whenever a visitor clicks any
+/// "Book on WhatsApp" button (before the chat opens).
+model Lead {
+  id        String   @id @default(cuid())
+  carName   String
+  location  String // which button: car-card, detail-sidebar, floating, ...
+  createdAt DateTime @default(now())
+}

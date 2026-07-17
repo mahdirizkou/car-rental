@@ -6,7 +6,7 @@ import { locales, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
 import { pick, pickList, format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
-import { getAllCars, getCarBySlug, getRelatedCars } from '@/data/cars';
+import { getAllCars, getCarBySlug, getRelatedCars } from '@/lib/cars';
 import { formatPrice } from '@/lib/pricing';
 import { CarGallery } from '@/components/cars/CarGallery';
 import { CarCard } from '@/components/cars/CarCard';
@@ -27,19 +27,23 @@ import {
   CheckIcon,
 } from '@/components/ui/icons';
 
+/** Re-generate periodically; admin changes also revalidate instantly. */
+export const revalidate = 300;
+
 /** Pre-render every car page in every language (SSG). */
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const cars = await getAllCars();
   return locales.flatMap((locale) =>
-    getAllCars().map((car) => ({ locale, slug: car.slug })),
+    cars.map((car) => ({ locale, slug: car.slug })),
   );
 }
 
-export function generateMetadata({
+export async function generateMetadata({
   params,
 }: {
   params: { locale: string; slug: string };
-}): Metadata {
-  const car = getCarBySlug(params.slug);
+}): Promise<Metadata> {
+  const car = await getCarBySlug(params.slug);
   if (!car) return {};
   const locale = (isLocale(params.locale) ? params.locale : 'en') as Locale;
   const dict = getDictionary(locale);
@@ -54,18 +58,18 @@ export function generateMetadata({
   });
 }
 
-export default function CarDetailPage({
+export default async function CarDetailPage({
   params,
 }: {
   params: { locale: Locale; slug: string };
 }) {
   const { locale, slug } = params;
-  const car = getCarBySlug(slug);
+  const car = await getCarBySlug(slug);
   if (!car) notFound();
 
   const dict = getDictionary(locale);
   const t = dict.carDetail;
-  const related = getRelatedCars(car.slug);
+  const related = await getRelatedCars(car.slug);
   const c = siteConfig.rentalConditions;
 
   const specs = [

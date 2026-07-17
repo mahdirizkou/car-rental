@@ -2,8 +2,12 @@ import type { Car } from '@/types';
 
 /**
  * =============================================================================
- * CAR FLEET — EDIT THIS FILE TO ADD / REMOVE / UPDATE CARS
+ * CAR FLEET — SEED DATA (the live fleet now lives in the DATABASE)
  * =============================================================================
+ * ⚠ Since the admin dashboard was added, the public site reads cars from the
+ * database (lib/cars.ts), NOT from this file. This file is only used by
+ * `npm run db:seed` to populate a fresh database, and as a reference example.
+ * To add or edit cars day-to-day, use the admin dashboard at /admin/cars.
  *
  * The site is trilingual. Every text a visitor reads (description, highlights,
  * image alt text) is written in all three languages:
@@ -515,34 +519,6 @@ export const cars: Car[] = [
 ];
 
 /* -------------------------------------------------------------------------- */
-/*  Helper functions — you usually do not need to edit anything below here.    */
+/*  The query helpers that used to live here moved to lib/cars.ts and now read */
+/*  from the database. This file only exports the seed data above.             */
 /* -------------------------------------------------------------------------- */
-
-/** Return every car (optionally only the available ones). */
-export function getAllCars(onlyAvailable = false): Car[] {
-  return onlyAvailable ? cars.filter((c) => c.available) : cars;
-}
-
-/** Find a single car by its URL slug. Returns undefined if not found. */
-export function getCarBySlug(slug: string): Car | undefined {
-  return cars.find((c) => c.slug === slug);
-}
-
-/** Cars flagged as featured (for the homepage). */
-export function getFeaturedCars(): Car[] {
-  return cars.filter((c) => c.featured && c.available);
-}
-
-/** Cars in the same category, excluding the given slug (for "related cars"). */
-export function getRelatedCars(slug: string, limit = 3): Car[] {
-  const current = getCarBySlug(slug);
-  if (!current) return [];
-  return cars
-    .filter((c) => c.slug !== slug && c.category === current.category && c.available)
-    .slice(0, limit);
-}
-
-/** All distinct categories present in the fleet. */
-export function getCategories(): Car['category'][] {
-  return Array.from(new Set(cars.map((c) => c.category)));
-}

@@ -6,7 +6,7 @@ import { getDictionary } from '@/i18n/getDictionary';
 import { format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { averageRating, reviewCount, hasReviews } from '@/data/reviews';
-import { getAllCars } from '@/data/cars';
+import { getAllCars } from '@/lib/cars';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { TrustBadges } from '@/components/ui/TrustBadges';
 import { FinalCta } from '@/components/home/FinalCta';
@@ -23,14 +23,14 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   });
 }
 
-export default function AboutPage({ params }: { params: { locale: Locale } }) {
+export default async function AboutPage({ params }: { params: { locale: Locale } }) {
   const { locale } = params;
   const dict = getDictionary(locale);
   const t = dict.about;
   const vars = { brand: siteConfig.brand, city: siteConfig.city };
 
   const stats = [
-    { value: `${getAllCars().length}+`, label: t.statCars },
+    { value: `${(await getAllCars()).length}+`, label: t.statCars },
     hasReviews ? { value: averageRating.toFixed(1), label: t.statRating } : { value: '24/7', label: t.statSupport },
     hasReviews ? { value: `${reviewCount}+`, label: t.statCustomers } : { value: '100%', label: t.statInsured },
     { value: '0', label: t.statNoFees },

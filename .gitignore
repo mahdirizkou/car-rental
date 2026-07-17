@@ -26,6 +26,13 @@ yarn-error.log*
 .env*.local
 .env
 
+# local SQLite database
+prisma/dev.db
+prisma/dev.db-journal
+
+# uploaded car images (admin uploads land here locally)
+public/cars/uploads/
+
 # vercel
 .vercel
 

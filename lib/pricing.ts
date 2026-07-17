@@ -1,4 +1,4 @@
-import type { Car } from '@/types';
+import type { Car, TieredPricing } from '@/types';
 
 /**
  * -----------------------------------------------------------------------------
@@ -26,14 +26,19 @@ export function calculateDays(pickup: string, ret: string): number {
   return Math.max(days, 1);
 }
 
+/** The applicable per-day rate for a rental length, given a tier table. */
+export function rateForDays(tiers: TieredPricing, days: number): number {
+  if (days >= 8) return tiers.days8plus;
+  if (days >= 4) return tiers.days4to7;
+  return tiers.days1to3;
+}
+
 /**
  * The applicable per-day rate for a given number of days, using the car's
  * tiered pricing (cheaper for longer rentals).
  */
 export function getDailyRate(car: Car, days: number): number {
-  if (days >= 8) return car.tieredPricing.days8plus;
-  if (days >= 4) return car.tieredPricing.days4to7;
-  return car.tieredPricing.days1to3;
+  return rateForDays(car.tieredPricing, days);
 }
 
 export interface PriceEstimate {

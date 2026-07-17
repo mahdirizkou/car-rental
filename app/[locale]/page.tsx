@@ -26,6 +26,9 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   });
 }
 
+/** Featured cars come from the database; re-generate periodically. */
+export const revalidate = 300;
+
 export default function HomePage({ params }: { params: { locale: Locale } }) {
   const { locale } = params;
 
