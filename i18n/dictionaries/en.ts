@@ -185,6 +185,9 @@ export const en = {
     bookThisCar: 'Book this car on WhatsApp',
     included: 'Insurance included · Free cancellation',
     similar: 'Similar cars you might like',
+    availabilityHeading: 'Availability',
+    availabilityAllFree: 'Available for all upcoming dates.',
+    availabilityBusyIntro: 'Already booked on these dates:',
   },
   bookingModal: {
     title: 'Book the {name}',
@@ -207,6 +210,10 @@ export const en = {
     errReturn: 'Return date must be after the pickup date.',
     errPast: 'Dates cannot be in the past.',
     errName: 'Please enter your name.',
+    checking: 'Checking availability…',
+    datesAvailable: 'Available for your dates ✓',
+    datesUnavailable: 'Sorry — this car is already booked for those dates.',
+    nextAvailable: 'Next available from {date}.',
   },
   contact: {
     title: 'Contact {brand}',

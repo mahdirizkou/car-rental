@@ -31,23 +31,27 @@ function StatCard({
 
 /** Main admin dashboard: fleet status at a glance. */
 export default async function AdminDashboardPage() {
-  const [cars, totalBookings, pendingBookings, totalLeads] = await Promise.all([
-    prisma.car.findMany({
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        category: true,
-        pricePerDay: true,
-        available: true,
-        featured: true,
-      },
-    }),
-    prisma.booking.count(),
-    prisma.booking.count({ where: { status: 'pending' } }),
-    prisma.lead.count(),
-  ]);
+  const [cars, totalBookings, pendingBookings, pendingAiBookings, totalLeads] =
+    await Promise.all([
+      prisma.car.findMany({
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          category: true,
+          pricePerDay: true,
+          available: true,
+          featured: true,
+        },
+      }),
+      prisma.booking.count(),
+      prisma.booking.count({ where: { status: 'pending' } }),
+      prisma.booking.count({
+        where: { status: 'pending', source: 'whatsapp_ai' },
+      }),
+      prisma.lead.count(),
+    ]);
 
   const available = cars.filter((c) => c.available);
   const unavailable = cars.filter((c) => !c.available);
@@ -79,12 +83,19 @@ export default async function AdminDashboardPage() {
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Bookings (all time)" value={totalBookings} tone="default" />
         <StatCard label="Pending bookings" value={pendingBookings} tone="amber" />
+        {/* New AI bookings awaiting confirmation — links straight to the list. */}
+        <Link
+          href="/admin/bookings"
+          className={`rounded-2xl border bg-white p-5 shadow-sm transition-colors hover:bg-slate-50 ${
+            pendingAiBookings > 0 ? 'border-violet-300' : 'border-slate-200'
+          }`}
+        >
+          <p className={`text-3xl font-extrabold ${pendingAiBookings > 0 ? 'text-violet-700' : 'text-slate-900'}`}>
+            {pendingAiBookings}
+          </p>
+          <p className="mt-1 text-sm text-slate-500">🤖 Pending WhatsApp bookings</p>
+        </Link>
         <StatCard label="WhatsApp leads" value={totalLeads} tone="default" />
-        <div className="flex items-center justify-center rounded-2xl border border-dashed border-slate-300 p-5 text-center">
-          <Link href="/admin/stats" className="text-sm font-semibold text-primary-600 hover:underline">
-            View statistics →
-          </Link>
-        </div>
       </div>
 
       {/* Fleet status list */}

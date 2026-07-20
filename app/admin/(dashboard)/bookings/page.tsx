@@ -82,7 +82,17 @@ export default async function AdminBookingsPage() {
             {bookings.map((b) => (
               <tr key={b.id} className="hover:bg-slate-50/50">
                 <td className="px-4 py-3">
-                  <p className="font-semibold text-slate-800">{b.customerName}</p>
+                  <p className="flex items-center gap-2 font-semibold text-slate-800">
+                    {b.customerName}
+                    {b.source === 'whatsapp_ai' && (
+                      <span
+                        className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700"
+                        title="Created by the AI receptionist on WhatsApp"
+                      >
+                        🤖 AI
+                      </span>
+                    )}
+                  </p>
                   <p className="text-xs text-slate-400" dir="ltr">{b.phone}</p>
                 </td>
                 <td className="px-4 py-3 text-slate-600">{b.car.name}</td>

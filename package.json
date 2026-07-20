@@ -18,6 +18,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.112.3",
     "@prisma/client": "^6.19.3",
     "jose": "^6.2.3",
     "next": "14.2.5",

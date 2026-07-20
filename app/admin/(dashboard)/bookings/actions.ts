@@ -1,10 +1,11 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { calculateDays, rateForDays } from '@/lib/pricing';
+import { isCarAvailable, BUSY_STATUSES } from '@/lib/availability';
+import { revalidateAdmin, revalidateCarPages } from '@/lib/revalidate';
 import {
   bookingSchema,
   bookingStatuses,
@@ -16,10 +17,20 @@ export interface BookingFormState {
   errors?: Record<string, string>;
 }
 
+/** Does this status occupy the car's calendar (pending/confirmed)? */
+function isBusyStatus(status: string): boolean {
+  return (BUSY_STATUSES as readonly string[]).includes(status);
+}
+
 /**
  * Log a booking manually (bookings are agreed on WhatsApp; the admin records
  * them here). The total price is auto-calculated from the car's tiered
  * pricing using the same lib/pricing logic as the public booking modal.
+ *
+ * Overlapping pending/confirmed bookings are rejected. The availability check
+ * and the insert run inside a single `$transaction`, and availability is
+ * RE-CHECKED inside the transaction to guard against race conditions (two
+ * bookings for the same slot arriving at the same time).
  */
 export async function createBookingAction(
   _prev: BookingFormState,
@@ -37,11 +48,12 @@ export async function createBookingAction(
     notes: formData.get('notes') ?? undefined,
   });
   if (!parsed.success) return { errors: zodErrors(parsed.error) };
+  const input = parsed.data;
 
-  const car = await prisma.car.findUnique({ where: { id: parsed.data.carId } });
+  const car = await prisma.car.findUnique({ where: { id: input.carId } });
   if (!car) return { errors: { carId: 'Car not found' } };
 
-  const days = calculateDays(parsed.data.startDate, parsed.data.endDate);
+  const days = calculateDays(input.startDate, input.endDate);
   const rate = rateForDays(
     {
       days1to3: car.priceDays1to3,
@@ -51,23 +63,49 @@ export async function createBookingAction(
     days,
   );
 
-  await prisma.booking.create({
-    data: {
-      carId: car.id,
-      customerName: parsed.data.customerName,
-      phone: parsed.data.phone,
-      startDate: new Date(parsed.data.startDate),
-      endDate: new Date(parsed.data.endDate),
-      totalPrice: days * rate,
-      status: parsed.data.status,
-      notes: parsed.data.notes?.trim() || null,
-    },
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Only pending/confirmed bookings occupy the calendar; a historical
+      // completed/cancelled record never needs an availability check.
+      if (isBusyStatus(input.status)) {
+        const free = await isCarAvailable(car.id, input.startDate, input.endDate, {
+          client: tx,
+        });
+        if (!free) throw new BookingConflictError();
+      }
 
-  revalidatePath('/admin/bookings');
-  revalidatePath('/admin');
+      await tx.booking.create({
+        data: {
+          carId: car.id,
+          customerName: input.customerName,
+          phone: input.phone,
+          startDate: new Date(input.startDate),
+          endDate: new Date(input.endDate),
+          totalPrice: days * rate,
+          status: input.status,
+          notes: input.notes?.trim() || null,
+        },
+      });
+    });
+  } catch (e) {
+    if (e instanceof BookingConflictError) {
+      return {
+        errors: {
+          startDate:
+            'This car is already booked for overlapping dates. Pick a different range.',
+        },
+      };
+    }
+    throw e;
+  }
+
+  revalidateCarPages(car.slug);
+  revalidateAdmin();
   redirect('/admin/bookings');
 }
+
+/** Thrown inside the booking transaction when the slot is already taken. */
+class BookingConflictError extends Error {}
 
 /** Update a booking's status (pending/confirmed/completed/cancelled). */
 export async function updateBookingStatusAction(
@@ -76,18 +114,24 @@ export async function updateBookingStatusAction(
 ): Promise<void> {
   await requireAdmin();
   if (!bookingStatuses.includes(status as BookingStatus)) return;
-  await prisma.booking.update({
+  // A status change frees up or occupies the calendar, so revalidate the car's
+  // public pages too.
+  const booking = await prisma.booking.update({
     where: { id: bookingId },
     data: { status },
+    select: { car: { select: { slug: true } } },
   });
-  revalidatePath('/admin/bookings');
-  revalidatePath('/admin');
+  revalidateCarPages(booking.car.slug);
+  revalidateAdmin();
 }
 
 /** Delete a booking record. */
 export async function deleteBookingAction(bookingId: string): Promise<void> {
   await requireAdmin();
-  await prisma.booking.delete({ where: { id: bookingId } });
-  revalidatePath('/admin/bookings');
-  revalidatePath('/admin');
+  const booking = await prisma.booking.delete({
+    where: { id: bookingId },
+    select: { car: { select: { slug: true } } },
+  });
+  revalidateCarPages(booking.car.slug);
+  revalidateAdmin();
 }

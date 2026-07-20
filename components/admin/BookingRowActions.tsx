@@ -14,7 +14,7 @@ const statusStyles: Record<string, string> = {
   cancelled: 'bg-red-50 text-red-700 border-red-200',
 };
 
-/** Inline status selector + delete (with confirm) for a booking row. */
+/** Inline status selector + one-click confirm + delete (with confirm). */
 export function BookingRowActions({
   bookingId,
   status,
@@ -27,6 +27,20 @@ export function BookingRowActions({
 
   return (
     <div className="flex items-center justify-end gap-2">
+      {/* One-click confirm for pending bookings (AI or manual). */}
+      {status === 'pending' && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            startTransition(() => updateBookingStatusAction(bookingId, 'confirmed'))
+          }
+          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {pending ? '…' : '✓ Confirm'}
+        </button>
+      )}
+
       <select
         aria-label="Booking status"
         className={`rounded-lg border px-2 py-1 text-xs font-semibold capitalize ${statusStyles[status] ?? statusStyles.pending}`}

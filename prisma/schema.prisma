@@ -1,15 +1,14 @@
 // =============================================================================
-// DATABASE SCHEMA (Prisma)
+// DATABASE SCHEMA (Prisma) — PostgreSQL (Supabase/Neon)
 // =============================================================================
-// Local/dev uses SQLite (a single file at prisma/dev.db — zero setup).
-// To move to Postgres (Vercel/Neon) later:
-//   1. change `provider = "sqlite"` to `provider = "postgresql"`
-//   2. set DATABASE_URL to your Postgres connection string
-//   3. run: npx prisma migrate dev
-// Nothing else in the app needs to change.
+// Runtime uses a POOLED connection (DATABASE_URL, e.g. Supabase transaction
+// pooler on port 6543 with ?pgbouncer=true). Prisma migrations use a DIRECT
+// connection (DIRECT_URL, port 5432) — pgBouncer can't run the DDL/advisory
+// locks that migrations need. Both live in .env (see .env.local.example).
 //
-// NOTE: SQLite has no native enums, so category/transmission/fuel/status are
-// stored as strings and validated with zod (lib/validation.ts) at the edges.
+// NOTE: category/transmission/fuel/booking-status/source are stored as strings
+// (not native enums) and validated with zod (lib/validation.ts) at the edges,
+// which keeps the data layer simple and portable.
 // =============================================================================
 
 generator client {
@@ -17,8 +16,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Car {
@@ -78,9 +78,34 @@ model Booking {
   endDate      DateTime
   totalPrice   Int
   status       String   @default("pending") // pending | confirmed | completed | cancelled
+  source       String   @default("admin") // admin | whatsapp_ai — who created it
   notes        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([carId, status])
+}
+
+/// A WhatsApp conversation with one customer (keyed by phone number).
+model Conversation {
+  id           String    @id @default(cuid())
+  phone        String    @unique
+  customerName String?
+  messages     Message[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// One message in a WhatsApp conversation (the AI receptionist transcript).
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user | assistant
+  content        String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
 }
 
 /// A WhatsApp click lead — logged automatically whenever a visitor clicks any

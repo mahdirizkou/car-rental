@@ -77,6 +77,18 @@ export const leadSchema = z.object({
   location: z.string().min(1).max(60),
 });
 
+/** Query params for the public availability check (GET /api/availability). */
+export const availabilityQuerySchema = z
+  .object({
+    carId: z.string().min(1),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid start date'),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid end date'),
+  })
+  .refine((q) => q.endDate >= q.startDate, {
+    message: 'End date must be after the start date',
+    path: ['endDate'],
+  });
+
 /** Flatten zod issues into { fieldPath: message } for form display. */
 export function zodErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

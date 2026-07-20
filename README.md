@@ -7,7 +7,7 @@ there's **no payment gateway** to manage.
 Built with **Next.js 14 (App Router)**, **TypeScript**, and **Tailwind CSS**.
 Fully server-rendered for SEO, mobile-first, and ready to deploy on **Vercel**.
 Includes a password-protected **Admin Dashboard** (see below) backed by a
-Prisma database (SQLite in dev, Postgres-ready for production).
+Prisma + PostgreSQL database (Supabase/Neon).
 
 ---
 
@@ -50,11 +50,11 @@ npm install
 # 2. Create your local environment file
 cp .env.local.example .env.local   # Windows PowerShell: copy .env.local.example .env.local
 
-# 3. Open .env.local and set at least NEXT_PUBLIC_WHATSAPP_NUMBER
-#    (for the admin dashboard also set ADMIN_EMAIL / ADMIN_PASSWORD / AUTH_SECRET)
+# 3. Open .env.local and set NEXT_PUBLIC_WHATSAPP_NUMBER, your Postgres
+#    DATABASE_URL + DIRECT_URL, and ADMIN_EMAIL / ADMIN_PASSWORD / AUTH_SECRET
 
-# 4. Create the database and seed it with the example cars
-npm run db:migrate      # creates prisma/dev.db from the schema
+# 4. Create the database schema and seed it with the example cars
+npm run db:migrate      # applies migrations to your Postgres database
 npm run db:seed         # imports the 8 cars from data/cars.ts
 
 # 5. Start the dev server
@@ -195,17 +195,23 @@ touching code.
 
 ### How the data layer works
 
-Cars now live in a **database** (via Prisma). `data/cars.ts` is kept only as the
-**seed source**. The public site reads cars through `lib/cars.ts`, which returns
-the exact same `Car` shape as before — so SEO, JSON-LD, the sitemap, and the
-WhatsApp flow are unchanged. Public car pages use **ISR** (`revalidate = 300`),
-and every admin mutation calls `revalidatePath` so changes appear on the live
-site immediately.
+Cars now live in a **PostgreSQL database** (via Prisma). `data/cars.ts` is kept
+only as the **seed source**. The public site reads cars through `lib/cars.ts`,
+which returns the exact same `Car` shape as before — so SEO, JSON-LD, the
+sitemap, and the WhatsApp flow are unchanged. Public car pages use **ISR**
+(`revalidate = 300`), and every booking/car mutation calls `revalidateCarPages`
+so changes appear on the live site immediately.
 
-- **Dev:** SQLite (`prisma/dev.db`) — zero setup.
-- **Production:** swap to Postgres by changing `provider` in
-  `prisma/schema.prisma` to `postgresql` and pointing `DATABASE_URL` at your
-  Neon/Vercel database, then run `npx prisma migrate deploy`.
+**Database: Postgres (Supabase or Neon).** The datasource in
+`prisma/schema.prisma` uses two URLs:
+
+- `DATABASE_URL` — a **pooled** connection (Supabase transaction pooler, port
+  6543, `?pgbouncer=true`) used by the app at runtime. Good for serverless.
+- `DIRECT_URL` — a **direct/session** connection (port 5432) used only by
+  `prisma migrate` (migrations can't run through a pgBouncer transaction pooler).
+
+Same setup works locally and on Vercel — just point the two URLs at your
+Postgres. On a fresh/empty database run `npm run db:migrate` then `npm run db:seed`.
 
 > ⚠️ **Image uploads** write to `public/cars/uploads/`, which works locally and
 > on any persistent server. On **Vercel** the filesystem is read-only, so use
@@ -216,7 +222,9 @@ site immediately.
 Add these to `.env` (or `.env.local`) — they are **server-side only**:
 
 ```env
-DATABASE_URL="file:./dev.db"        # SQLite locally; Postgres URL in production
+# Postgres (Supabase/Neon) — see .env.local.example for how to get both URLs
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:6543/postgres?pgbouncer=true&connection_limit=1"
+DIRECT_URL="postgresql://USER:PASSWORD@HOST:5432/postgres"
 ADMIN_EMAIL=admin@example.com       # login email
 ADMIN_PASSWORD=change-me-please     # login password  ← CHANGE THIS
 AUTH_SECRET=long-random-string      # signs the session cookie (openssl rand -base64 32)
@@ -238,6 +246,71 @@ npm run db:studio      # (optional) browse the data visually
 Then sign in at **`/admin/login`**. All `/admin/*` routes are guarded by the
 middleware (no locale prefix), and every server action / API route re-checks the
 session with `requireAdmin()`.
+
+---
+
+## 📆 Conflict-free availability
+
+Bookings can never double-book a car. A car's `available` flag is only a manual
+"in service / out of service" switch — real day-to-day availability is derived
+from **bookings**:
+
+- A car is unavailable for a date range if any **pending** or **confirmed**
+  booking overlaps it (`lib/availability.ts`). Same-day turnover is allowed
+  (one rental ends the morning another begins).
+- The admin booking form and the AI receptionist both create bookings inside a
+  `prisma.$transaction` that **re-checks availability at insert time**, so two
+  requests for the same slot can't both succeed.
+- The public car page lists upcoming booked date ranges, and the booking modal
+  checks the chosen dates live via `GET /api/availability` before sending the
+  customer to WhatsApp.
+- Any booking change (admin or AI) calls `revalidateCarPages()`, so the public
+  site reflects new availability immediately.
+
+## 🤖 AI receptionist (WhatsApp)
+
+An optional AI receptionist answers customers on WhatsApp, checks real
+availability, quotes exact prices, and creates **pending** bookings — which then
+appear in the dashboard (flagged 🤖 AI) for one-click confirmation. It's built on
+the WhatsApp Cloud API + the Anthropic API (`lib/agent.ts`, model
+`claude-sonnet-4-6`). Leave the env vars blank to keep it disabled; the public
+`wa.me` click-to-chat booking keeps working either way.
+
+**How it works:** `POST /api/whatsapp/webhook` verifies Meta's HMAC signature,
+extracts text messages, and hands each to the agent. The agent has four tools —
+`list_available_cars`, `check_availability`, `get_price_quote`, and
+`create_booking` — each backed by the same `lib/availability` + `lib/pricing`
+logic as the rest of the site, so it never invents prices or availability. It
+replies in the customer's language (English, French, Arabic, or Moroccan Darija).
+
+**Environment variables** (server-side; see `.env.local.example`):
+
+```env
+WHATSAPP_VERIFY_TOKEN=...      # any string you choose (also entered in Meta)
+WHATSAPP_APP_SECRET=...        # Meta app secret (verifies webhook signatures)
+WHATSAPP_ACCESS_TOKEN=...      # Graph API token (to send replies)
+WHATSAPP_PHONE_NUMBER_ID=...   # your WhatsApp business phone number id
+ANTHROPIC_API_KEY=...          # console.anthropic.com
+```
+
+**Meta webhook setup:**
+
+1. In [developers.facebook.com](https://developers.facebook.com), create/open a
+   Meta app with the **WhatsApp** product.
+2. Under **WhatsApp → Configuration → Webhook**, set the **Callback URL** to
+   `https://YOUR_DOMAIN/api/whatsapp/webhook` and the **Verify token** to the
+   same value as `WHATSAPP_VERIFY_TOKEN`. Click **Verify and save** (this hits
+   the `GET` handshake).
+3. **Subscribe** the webhook to the **messages** field.
+4. Copy the **App Secret** (App Settings → Basic), an **Access token**, and the
+   **Phone number ID** (WhatsApp → API Setup) into your env vars, then redeploy.
+5. Message your WhatsApp business number to test. New bookings show up under
+   **Admin → Bookings** with a 🤖 AI badge and on the dashboard's
+   "Pending WhatsApp bookings" card.
+
+> For local testing, expose your dev server with a tunnel (e.g. `ngrok http 3000`)
+> and use the tunnel URL as the callback. The webhook always returns `200` quickly
+> and never throws back to Meta, so a delivery is never retried into a loop.
 
 ---
 
