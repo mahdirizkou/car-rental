@@ -181,6 +181,9 @@ export const ar: Dictionary = {
     bookThisCar: 'احجز هذه السيارة عبر واتساب',
     included: 'التأمين مضمَّن · الإلغاء مجاني',
     similar: 'سيارات مشابهة قد تعجبك',
+    availabilityHeading: 'التوفّر',
+    availabilityAllFree: 'متوفّرة في جميع التواريخ القادمة.',
+    availabilityBusyIntro: 'محجوزة بالفعل في هذه التواريخ:',
   },
   bookingModal: {
     title: 'احجز {name}',
@@ -203,6 +206,10 @@ export const ar: Dictionary = {
     errReturn: 'يجب أن يكون تاريخ الإرجاع بعد تاريخ الاستلام.',
     errPast: 'لا يمكن أن تكون التواريخ في الماضي.',
     errName: 'يرجى إدخال اسمك.',
+    checking: 'جارٍ التحقّق من التوفّر…',
+    datesAvailable: 'متوفّرة لتواريخك ✓',
+    datesUnavailable: 'عذرًا — هذه السيارة محجوزة بالفعل في تلك التواريخ.',
+    nextAvailable: 'أقرب توفّر ابتداءً من {date}.',
   },
   contact: {
     title: 'تواصل مع {brand}',

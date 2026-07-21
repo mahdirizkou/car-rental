@@ -6,7 +6,8 @@ import { locales, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
 import { pick, pickList, format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
-import { getAllCars, getCarBySlug, getRelatedCars } from '@/data/cars';
+import { getAllCars, getCarBySlug, getRelatedCars } from '@/lib/cars';
+import { getUnavailableRanges } from '@/lib/availability';
 import { formatPrice } from '@/lib/pricing';
 import { CarGallery } from '@/components/cars/CarGallery';
 import { CarCard } from '@/components/cars/CarCard';
@@ -27,19 +28,23 @@ import {
   CheckIcon,
 } from '@/components/ui/icons';
 
+/** Re-generate periodically; admin changes also revalidate instantly. */
+export const revalidate = 300;
+
 /** Pre-render every car page in every language (SSG). */
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const cars = await getAllCars();
   return locales.flatMap((locale) =>
-    getAllCars().map((car) => ({ locale, slug: car.slug })),
+    cars.map((car) => ({ locale, slug: car.slug })),
   );
 }
 
-export function generateMetadata({
+export async function generateMetadata({
   params,
 }: {
   params: { locale: string; slug: string };
-}): Metadata {
-  const car = getCarBySlug(params.slug);
+}): Promise<Metadata> {
+  const car = await getCarBySlug(params.slug);
   if (!car) return {};
   const locale = (isLocale(params.locale) ? params.locale : 'en') as Locale;
   const dict = getDictionary(locale);
@@ -54,19 +59,31 @@ export function generateMetadata({
   });
 }
 
-export default function CarDetailPage({
+export default async function CarDetailPage({
   params,
 }: {
   params: { locale: Locale; slug: string };
 }) {
   const { locale, slug } = params;
-  const car = getCarBySlug(slug);
+  const car = await getCarBySlug(slug);
   if (!car) notFound();
 
   const dict = getDictionary(locale);
   const t = dict.carDetail;
-  const related = getRelatedCars(car.slug);
+  const [related, busyRanges] = await Promise.all([
+    getRelatedCars(car.slug),
+    getUnavailableRanges(car.id),
+  ]);
   const c = siteConfig.rentalConditions;
+
+  // Localized date formatting for the availability list (matches the blog).
+  const dateLocale: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', ar: 'ar-MA' };
+  const fmtDate = (d: Date) =>
+    d.toLocaleDateString(dateLocale[locale], {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
 
   const specs = [
     { icon: UsersIcon, label: t.seats, value: `${car.seats}` },
@@ -149,6 +166,34 @@ export default function CarDetailPage({
                 <ConditionRow label={t.mileage}>{pick(c.mileagePolicy, locale)}</ConditionRow>
                 <ConditionRow label={t.fuelPolicy}>{pick(c.fuelPolicy, locale)}</ConditionRow>
               </ul>
+            </section>
+
+            {/* Availability — upcoming booked date ranges (from the database) */}
+            <section className="mt-10">
+              <h2 className="heading-2 flex items-center gap-2 text-xl">
+                <CalendarIcon className="h-5 w-5 text-primary-600" />
+                {t.availabilityHeading}
+              </h2>
+              {busyRanges.length === 0 ? (
+                <p className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                  <CheckIcon className="h-4 w-4 flex-shrink-0" />
+                  {t.availabilityAllFree}
+                </p>
+              ) : (
+                <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4">
+                  <p className="text-sm text-slate-500">{t.availabilityBusyIntro}</p>
+                  <ul className="mt-2 space-y-1.5">
+                    {busyRanges.map((range, i) => (
+                      <li key={i} className="flex items-center gap-2 text-sm text-slate-700">
+                        <span className="h-2 w-2 flex-shrink-0 rounded-full bg-red-400" aria-hidden="true" />
+                        <span className="tabular-nums" dir="ltr">
+                          {fmtDate(range.startDate)} → {fmtDate(range.endDate)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           </div>
 

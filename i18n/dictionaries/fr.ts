@@ -181,6 +181,9 @@ export const fr: Dictionary = {
     bookThisCar: 'Réserver cette voiture sur WhatsApp',
     included: 'Assurance incluse · Annulation gratuite',
     similar: 'Voitures similaires qui pourraient vous plaire',
+    availabilityHeading: 'Disponibilité',
+    availabilityAllFree: 'Disponible pour toutes les dates à venir.',
+    availabilityBusyIntro: 'Déjà réservée à ces dates :',
   },
   bookingModal: {
     title: 'Réserver la {name}',
@@ -203,6 +206,10 @@ export const fr: Dictionary = {
     errReturn: 'La date de retour doit être postérieure à la prise en charge.',
     errPast: 'Les dates ne peuvent pas être dans le passé.',
     errName: 'Veuillez saisir votre nom.',
+    checking: 'Vérification de la disponibilité…',
+    datesAvailable: 'Disponible pour vos dates ✓',
+    datesUnavailable: 'Désolé — cette voiture est déjà réservée à ces dates.',
+    nextAvailable: 'Prochaine disponibilité à partir du {date}.',
   },
   contact: {
     title: 'Contacter {brand}',

@@ -5,7 +5,7 @@ import { isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
 import { format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
-import { getAllCars } from '@/data/cars';
+import { getAllCars } from '@/lib/cars';
 import { FleetBrowser } from '@/components/cars/FleetBrowser';
 import { SkeletonGrid } from '@/components/cars/SkeletonCard';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
@@ -22,10 +22,13 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   });
 }
 
-export default function CarsPage({ params }: { params: { locale: Locale } }) {
+/** Re-generate this page periodically; admin changes also revalidate it instantly. */
+export const revalidate = 300;
+
+export default async function CarsPage({ params }: { params: { locale: Locale } }) {
   const { locale } = params;
   const dict = getDictionary(locale);
-  const cars = getAllCars();
+  const cars = await getAllCars();
 
   return (
     <>

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { siteConfig } from '@/data/config';
 import { locales } from '@/i18n/config';
-import { getAllCars } from '@/data/cars';
+import { getAllCars } from '@/lib/cars';
 import { getAllPosts } from '@/data/blog';
 
 /**
@@ -9,12 +9,12 @@ import { getAllPosts } from '@/data/blog';
  * per language (/en/…, /fr/…, /ar/…) with hreflang `alternates` so Google knows
  * the pages are translations of each other. New cars/posts appear automatically.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url;
   const now = new Date();
 
   const staticPaths = ['', '/cars', '/services', '/about', '/contact', '/faq', '/blog'];
-  const carPaths = getAllCars().map((car) => `/cars/${car.slug}`);
+  const carPaths = (await getAllCars()).map((car) => `/cars/${car.slug}`);
   const blogPaths = getAllPosts().map((post) => `/blog/${post.slug}`);
   const allPaths = [...staticPaths, ...carPaths, ...blogPaths];
 

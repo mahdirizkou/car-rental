@@ -5,7 +5,7 @@ import type { Car } from '@/types';
 import { siteConfig } from '@/data/config';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { pick } from '@/i18n';
+import { pick, format } from '@/i18n';
 import { estimatePrice, formatPrice } from '@/lib/pricing';
 import {
   buildBookingMessage,
@@ -110,12 +110,70 @@ export function BookingModal({
     [car, form.pickupDate, form.returnDate],
   );
 
+  // ---- Real availability check (against the database) --------------------
+  type AvailState =
+    | { status: 'idle' }
+    | { status: 'checking' }
+    | { status: 'available' }
+    | { status: 'unavailable'; nextDate: string | null };
+  const [avail, setAvail] = useState<AvailState>({ status: 'idle' });
+
+  // Only meaningful once both dates are chosen and internally valid.
+  const datesReady =
+    !!form.pickupDate &&
+    !!form.returnDate &&
+    !errors.pickupDate &&
+    !errors.returnDate;
+
+  useEffect(() => {
+    if (!open || !datesReady) {
+      setAvail({ status: 'idle' });
+      return;
+    }
+    let cancelled = false;
+    setAvail({ status: 'checking' });
+    const params = new URLSearchParams({
+      carId: car.id,
+      startDate: form.pickupDate,
+      endDate: form.returnDate,
+    });
+    // Small debounce so we don't fire on every keystroke.
+    const timer = setTimeout(() => {
+      fetch(`/api/availability?${params.toString()}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+        .then((data: { available: boolean; nextAvailableDate: string | null }) => {
+          if (cancelled) return;
+          setAvail(
+            data.available
+              ? { status: 'available' }
+              : { status: 'unavailable', nextDate: data.nextAvailableDate },
+          );
+        })
+        .catch(() => {
+          // On any error, don't block the user — fall back to idle.
+          if (!cancelled) setAvail({ status: 'idle' });
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, datesReady, car.id, form.pickupDate, form.returnDate]);
+
+  const dateLocale: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', ar: 'ar-MA' };
+  const fmtDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(dateLocale[locale], {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+
   const update = (field: keyof BookingDetails, value: string) =>
     setForm((f) => ({ ...f, [field]: value }));
 
   const handleSubmit = (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (!isValid) return;
+    if (!isValid || avail.status === 'unavailable') return;
     const message = buildBookingMessage(car, form, dict.wa);
     trackWhatsAppClick(car.name, trackingLocation);
     window.open(buildWhatsAppLink(message), '_blank', 'noopener,noreferrer');
@@ -261,7 +319,31 @@ export function BookingModal({
             <p className="mt-1 text-xs text-primary-600">{dict.carDetail.included}</p>
           </div>
 
-          <button type="submit" disabled={!isValid} className="btn-whatsapp w-full text-base">
+          {/* Real availability feedback (from the database) */}
+          {avail.status === 'checking' && (
+            <p className="text-sm text-slate-500">{t.checking}</p>
+          )}
+          {avail.status === 'available' && (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
+              {t.datesAvailable}
+            </p>
+          )}
+          {avail.status === 'unavailable' && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+              {t.datesUnavailable}
+              {avail.nextDate && (
+                <span className="mt-0.5 block text-red-600">
+                  {format(t.nextAvailable, { date: fmtDate(avail.nextDate) })}
+                </span>
+              )}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={!isValid || avail.status === 'unavailable' || avail.status === 'checking'}
+            className="btn-whatsapp w-full text-base"
+          >
             <WhatsAppIcon className="h-5 w-5" />
             {t.send}
           </button>
