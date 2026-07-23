@@ -28,6 +28,15 @@ const RESERVED_SLUGS = new Set([
   'fr',
   'ar',
   '_next',
+  // Marketing routes under /{locale}/* that a slug must never shadow.
+  'cars',
+  'about',
+  'services',
+  'contact',
+  'faq',
+  'blog',
+  'terms',
+  'privacy',
 ]);
 
 /** A URL-safe random token (for password resets and invites). */

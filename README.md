@@ -123,6 +123,21 @@ Business number instead of one global env config:
 - New env: `TENANT_SECRET` (secret encryption). The global `WHATSAPP_*` env vars
   are **gone**; `ANTHROPIC_API_KEY` stays a single platform-level key.
 
+**Phase 6 (onboarding + public storefronts) — done.**
+
+- **Onboarding checklist** on the dashboard home guides a new owner through the
+  three setup steps (add first car, connect WhatsApp, choose a plan); each step
+  self-completes from real state and the card disappears when done.
+- Each agency gets a **public storefront** at **`/{locale}/{slug}`** (e.g.
+  `/en/atlas`) with a car detail page at `/{locale}/{slug}/cars/{carSlug}`. The
+  agency is resolved from the slug; the fleet, car pages, and the "Book on
+  WhatsApp" number/leads are all scoped to that agency. Storefronts render their
+  own minimal chrome (the agency's name), not the platform header.
+- The platform marketing site is unchanged: its pages moved into a `(marketing)`
+  route group that keeps the sitewide header/footer, while storefronts sit beside
+  it under the dynamic `[slug]` segment (static marketing routes win, and those
+  names — plus `dashboard`, `login`, etc. — are reserved slugs).
+
 ---
 
 ## ✨ Features

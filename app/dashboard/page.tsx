@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { siteConfig } from '@/data/config';
 import { formatPrice } from '@/lib/pricing';
+import { OnboardingChecklist } from '@/components/dashboard/OnboardingChecklist';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,9 +33,13 @@ function StatCard({
 
 /** Main admin dashboard: fleet status at a glance. */
 export default async function DashboardPage() {
-  const { agencyId } = await requireUser();
-  const [cars, totalBookings, pendingBookings, pendingAiBookings, totalLeads] =
+  const { agencyId, role } = await requireUser();
+  const [agency, cars, totalBookings, pendingBookings, pendingAiBookings, totalLeads] =
     await Promise.all([
+      prisma.agency.findUnique({
+        where: { id: agencyId },
+        select: { name: true, whatsappEnabled: true, plan: true, subscriptionStatus: true },
+      }),
       prisma.car.findMany({
         where: { agencyId },
         orderBy: { createdAt: 'asc' },
@@ -56,6 +61,11 @@ export default async function DashboardPage() {
       prisma.lead.count({ where: { agencyId } }),
     ]);
 
+  // A "paid plan" for onboarding = subscribed beyond the free trial.
+  const hasPaidPlan =
+    agency?.plan !== 'trial' &&
+    ['active', 'past_due', 'trialing'].includes(agency?.subscriptionStatus ?? '');
+
   const available = cars.filter((c) => c.available);
   const unavailable = cars.filter((c) => !c.available);
   const featured = cars.filter((c) => c.featured);
@@ -66,13 +76,20 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Fleet overview for {siteConfig.brand}
+            Fleet overview for {agency?.name ?? siteConfig.brand}
           </p>
         </div>
         <Link href="/dashboard/cars/new" className="btn-primary">
           + Add car
         </Link>
       </header>
+
+      <OnboardingChecklist
+        hasCar={cars.length > 0}
+        whatsappConnected={Boolean(agency?.whatsappEnabled)}
+        hasPaidPlan={hasPaidPlan}
+        isOwner={role === 'OWNER'}
+      />
 
       {/* Status cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

@@ -47,6 +47,43 @@ export async function getDefaultAgencyId(): Promise<string> {
   return agency.id;
 }
 
+/** Public agency fields the storefront needs (resolved from the URL slug). */
+export interface PublicAgency {
+  id: string;
+  slug: string;
+  name: string;
+  city: string | null;
+  country: string | null;
+  phone: string | null;
+  email: string | null;
+  defaultCurrency: string;
+}
+
+/**
+ * Resolve an agency by its public URL slug. Returns null if it doesn't exist or
+ * is suspended (suspended agencies' storefronts go dark). Used by the public
+ * per-agency booking site at /{locale}/{slug}/…
+ */
+export async function getAgencyBySlug(slug: string): Promise<PublicAgency | null> {
+  const agency = await prisma.agency.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      city: true,
+      country: true,
+      phone: true,
+      email: true,
+      defaultCurrency: true,
+      suspended: true,
+    },
+  });
+  if (!agency || agency.suspended) return null;
+  const { suspended: _suspended, ...pub } = agency;
+  return pub;
+}
+
 /**
  * =============================================================================
  * tenantDb(agencyId) — the enforced scoped-query helper

@@ -75,6 +75,8 @@ export type BookingInput = z.infer<typeof bookingSchema>;
 export const leadSchema = z.object({
   carName: z.string().min(1).max(120),
   location: z.string().min(1).max(60),
+  // Optional public agency slug — scopes the lead to that agency's storefront.
+  slug: z.string().trim().max(64).optional(),
 });
 
 /** Query params for the public availability check (GET /api/availability). */

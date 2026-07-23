@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { leadSchema } from '@/lib/validation';
-import { getDefaultAgencyId } from '@/lib/tenant';
+import { getDefaultAgencyId, getAgencyBySlug } from '@/lib/tenant';
 
 /**
  * POST /api/leads — log a WhatsApp click lead.
@@ -24,8 +24,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
   }
 
-  // Phase 1: default agency. Phase 6 resolves the agency from the public URL slug.
-  const agencyId = await getDefaultAgencyId();
+  // Resolve the agency from the storefront slug when provided; else the default
+  // agency (the marketing site). Unknown slug → ignore rather than mis-attribute.
+  let agencyId: string;
+  if (parsed.data.slug) {
+    const agency = await getAgencyBySlug(parsed.data.slug);
+    if (!agency) return NextResponse.json({ ok: true });
+    agencyId = agency.id;
+  } else {
+    agencyId = await getDefaultAgencyId();
+  }
+
   await prisma.lead.create({
     data: {
       agencyId,
