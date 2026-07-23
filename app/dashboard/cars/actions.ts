@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { getEntitlements, carLimitReached } from '@/lib/entitlements';
 import { carSchema, zodErrors, type CarInput } from '@/lib/validation';
 
 /** Shared shape returned to the car form for error display. */
@@ -114,6 +115,21 @@ export async function createCarAction(
 
   const parsed = parseCarForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
+
+  // Entitlement gate: subscription must be active and under the fleet limit.
+  const agency = await prisma.agency.findUniqueOrThrow({ where: { id: agencyId } });
+  const ent = getEntitlements(agency);
+  if (!ent.canWrite) {
+    return { errors: { _form: 'Your subscription is inactive. Update billing to add cars.' } };
+  }
+  const carCount = await prisma.car.count({ where: { agencyId } });
+  if (carLimitReached(ent.limits, carCount)) {
+    return {
+      errors: {
+        _form: `Your ${ent.plan.name} plan allows ${ent.limits.maxCars} cars. Upgrade to add more.`,
+      },
+    };
+  }
 
   try {
     await prisma.car.create({

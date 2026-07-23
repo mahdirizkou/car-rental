@@ -75,6 +75,34 @@ Agency B's data:
 npm run test:isolation
 ```
 
+**Phase 4 (Stripe billing) — done.** Subscriptions with server-enforced
+entitlements:
+
+- Plans + limits in one file ([lib/plans.ts](lib/plans.ts)): Trial (14d, full
+  Pro features) → Starter ($29, 5 cars, no receptionist, 1 seat) → Pro ($79, 25
+  cars, receptionist, 3 seats, 1k AI msgs) → Business ($199, unlimited cars,
+  receptionist, 10 seats, 5k AI msgs). Prices are placeholders.
+- `getEntitlements(agency)` ([lib/entitlements.ts](lib/entitlements.ts)) derives
+  access from the agency's billing fields alone (no Stripe call), with a 3-day
+  grace on `past_due`. It gates writes (add car / log booking / invite) and the
+  receptionist server-side; car and seat limits are enforced too.
+- Stripe **Checkout** (subscribe/upgrade) and **Customer Portal** (manage/cancel)
+  via owner-only actions, and a raw-body, signature-verified **webhook**
+  ([/api/stripe/webhook](app/api/stripe/webhook/route.ts)) that syncs
+  `stripeCustomerId` / `stripeSubscriptionId` / `plan` / `subscriptionStatus` /
+  `currentPeriodEnd` onto the Agency.
+- A **Billing page** ([/dashboard/billing](app/dashboard/billing/page.tsx)) shows
+  the current plan, usage vs limits, plan switcher, and portal link.
+- New env: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and
+  `STRIPE_PRICE_STARTER|PRO|BUSINESS`. Without them, agencies stay on the free
+  trial and the plans render read-only.
+
+Local webhook testing:
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
 ---
 
 ## ✨ Features

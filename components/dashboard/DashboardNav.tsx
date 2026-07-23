@@ -17,6 +17,7 @@ const links: NavLink[] = [
   { href: '/dashboard/bookings', label: 'Bookings', icon: '📅' },
   { href: '/dashboard/stats', label: 'Statistics', icon: '📈' },
   { href: '/dashboard/team', label: 'Team', icon: '👥', ownerOnly: true },
+  { href: '/dashboard/billing', label: 'Billing', icon: '💳', ownerOnly: true },
   { href: '/dashboard/settings', label: 'Settings', icon: '⚙️' },
 ];
 

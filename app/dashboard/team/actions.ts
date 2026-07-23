@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireOwner } from '@/lib/auth';
+import { getEntitlements, seatLimitReached } from '@/lib/entitlements';
 import { randomToken, appUrl } from '@/lib/accounts';
 import { sendEmail } from '@/lib/mailer';
 import { inviteSchema, zodErrors } from '@/lib/validation';
@@ -27,6 +28,24 @@ export async function inviteTeammateAction(
   });
   if (!parsed.success) return { errors: zodErrors(parsed.error) };
   const { email, role } = parsed.data;
+
+  // Entitlement gate: active subscription + within the plan's seat limit.
+  const agency = await prisma.agency.findUniqueOrThrow({ where: { id: agencyId } });
+  const ent = getEntitlements(agency);
+  if (!ent.canWrite) {
+    return { errors: { email: 'Your subscription is inactive. Update billing to invite teammates.' } };
+  }
+  const [userCount, inviteCount] = await Promise.all([
+    prisma.user.count({ where: { agencyId } }),
+    prisma.invite.count({ where: { agencyId, acceptedAt: null } }),
+  ]);
+  if (seatLimitReached(ent.limits, userCount + inviteCount)) {
+    return {
+      errors: {
+        email: `Your ${ent.plan.name} plan allows ${ent.limits.staffSeats} seat(s). Upgrade for more.`,
+      },
+    };
+  }
 
   // Can't invite someone who already has an account.
   const existingUser = await prisma.user.findUnique({ where: { email } });

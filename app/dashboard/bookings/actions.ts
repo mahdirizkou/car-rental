@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { getEntitlements } from '@/lib/entitlements';
 import { calculateDays, rateForDays } from '@/lib/pricing';
 import { isCarAvailable, BUSY_STATUSES } from '@/lib/availability';
 import { revalidateAdmin, revalidateCarPages } from '@/lib/revalidate';
@@ -49,6 +50,12 @@ export async function createBookingAction(
   });
   if (!parsed.success) return { errors: zodErrors(parsed.error) };
   const input = parsed.data;
+
+  // Entitlement gate: writes require an active subscription.
+  const agency = await prisma.agency.findUniqueOrThrow({ where: { id: agencyId } });
+  if (!getEntitlements(agency).canWrite) {
+    return { errors: { _form: 'Your subscription is inactive. Update billing to log bookings.' } };
+  }
 
   const car = await prisma.car.findFirst({
     where: { id: input.carId, agencyId },
