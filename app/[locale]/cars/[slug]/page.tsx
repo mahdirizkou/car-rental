@@ -8,6 +8,7 @@ import { pick, pickList, format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { getAllCars, getCarBySlug, getRelatedCars } from '@/lib/cars';
 import { getUnavailableRanges } from '@/lib/availability';
+import { getDefaultAgencyId } from '@/lib/tenant';
 import { formatPrice } from '@/lib/pricing';
 import { CarGallery } from '@/components/cars/CarGallery';
 import { CarCard } from '@/components/cars/CarCard';
@@ -33,7 +34,8 @@ export const revalidate = 300;
 
 /** Pre-render every car page in every language (SSG). */
 export async function generateStaticParams() {
-  const cars = await getAllCars();
+  // Phase 1: default agency. Phase 6 resolves the agency from the public URL slug.
+  const cars = await getAllCars(await getDefaultAgencyId());
   return locales.flatMap((locale) =>
     cars.map((car) => ({ locale, slug: car.slug })),
   );
@@ -44,7 +46,7 @@ export async function generateMetadata({
 }: {
   params: { locale: string; slug: string };
 }): Promise<Metadata> {
-  const car = await getCarBySlug(params.slug);
+  const car = await getCarBySlug(await getDefaultAgencyId(), params.slug);
   if (!car) return {};
   const locale = (isLocale(params.locale) ? params.locale : 'en') as Locale;
   const dict = getDictionary(locale);
@@ -65,14 +67,16 @@ export default async function CarDetailPage({
   params: { locale: Locale; slug: string };
 }) {
   const { locale, slug } = params;
-  const car = await getCarBySlug(slug);
+  // Phase 1: default agency. Phase 6 resolves the agency from the public URL slug.
+  const agencyId = await getDefaultAgencyId();
+  const car = await getCarBySlug(agencyId, slug);
   if (!car) notFound();
 
   const dict = getDictionary(locale);
   const t = dict.carDetail;
   const [related, busyRanges] = await Promise.all([
-    getRelatedCars(car.slug),
-    getUnavailableRanges(car.id),
+    getRelatedCars(agencyId, car.slug),
+    getUnavailableRanges(agencyId, car.id),
   ]);
   const c = siteConfig.rentalConditions;
 

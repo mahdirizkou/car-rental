@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
+import { getDefaultAgencyId } from '@/lib/tenant';
 import { calculateDays, rateForDays } from '@/lib/pricing';
 import { isCarAvailable, BUSY_STATUSES } from '@/lib/availability';
 import { revalidateAdmin, revalidateCarPages } from '@/lib/revalidate';
@@ -50,7 +51,12 @@ export async function createBookingAction(
   if (!parsed.success) return { errors: zodErrors(parsed.error) };
   const input = parsed.data;
 
-  const car = await prisma.car.findUnique({ where: { id: input.carId } });
+  // Phase 1: default agency. Phase 2 derives agencyId from the session.
+  const agencyId = await getDefaultAgencyId();
+
+  const car = await prisma.car.findFirst({
+    where: { id: input.carId, agencyId },
+  });
   if (!car) return { errors: { carId: 'Car not found' } };
 
   const days = calculateDays(input.startDate, input.endDate);
@@ -68,7 +74,7 @@ export async function createBookingAction(
       // Only pending/confirmed bookings occupy the calendar; a historical
       // completed/cancelled record never needs an availability check.
       if (isBusyStatus(input.status)) {
-        const free = await isCarAvailable(car.id, input.startDate, input.endDate, {
+        const free = await isCarAvailable(agencyId, car.id, input.startDate, input.endDate, {
           client: tx,
         });
         if (!free) throw new BookingConflictError();
@@ -76,6 +82,7 @@ export async function createBookingAction(
 
       await tx.booking.create({
         data: {
+          agencyId,
           carId: car.id,
           customerName: input.customerName,
           phone: input.phone,

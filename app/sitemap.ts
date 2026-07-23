@@ -3,6 +3,7 @@ import { siteConfig } from '@/data/config';
 import { locales } from '@/i18n/config';
 import { getAllCars } from '@/lib/cars';
 import { getAllPosts } from '@/data/blog';
+import { getDefaultAgencyId } from '@/lib/tenant';
 
 /**
  * Auto-generated sitemap.xml (served at /sitemap.xml). Every page is listed once
@@ -14,7 +15,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticPaths = ['', '/cars', '/services', '/about', '/contact', '/faq', '/blog'];
-  const carPaths = (await getAllCars()).map((car) => `/cars/${car.slug}`);
+  // Phase 1: default agency. Phase 6 resolves the agency from the public URL slug.
+  const carPaths = (await getAllCars(await getDefaultAgencyId())).map(
+    (car) => `/cars/${car.slug}`,
+  );
   const blogPaths = getAllPosts().map((post) => `/blog/${post.slug}`);
   const allPaths = [...staticPaths, ...carPaths, ...blogPaths];
 

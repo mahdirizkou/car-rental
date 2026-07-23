@@ -6,6 +6,7 @@ import { getDictionary } from '@/i18n/getDictionary';
 import { format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { getAllCars } from '@/lib/cars';
+import { getDefaultAgencyId } from '@/lib/tenant';
 import { FleetBrowser } from '@/components/cars/FleetBrowser';
 import { SkeletonGrid } from '@/components/cars/SkeletonCard';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
@@ -28,7 +29,8 @@ export const revalidate = 300;
 export default async function CarsPage({ params }: { params: { locale: Locale } }) {
   const { locale } = params;
   const dict = getDictionary(locale);
-  const cars = await getAllCars();
+  // Phase 1: default agency. Phase 6 resolves the agency from the public URL slug.
+  const cars = await getAllCars(await getDefaultAgencyId());
 
   return (
     <>

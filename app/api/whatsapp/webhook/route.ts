@@ -5,6 +5,7 @@ import {
   sendWhatsAppText,
 } from '@/lib/whatsapp-cloud';
 import { runReceptionist, isRateLimited } from '@/lib/agent';
+import { getDefaultAgencyId } from '@/lib/tenant';
 
 /**
  * WhatsApp Cloud API webhook.
@@ -53,13 +54,18 @@ export async function POST(request: NextRequest) {
     const body = JSON.parse(rawBody);
     const messages = parseInboundMessages(body);
 
+    // Phase 1: all inbound WhatsApp traffic belongs to the single default agency.
+    // Phase 5 replaces this with per-agency routing by the payload's
+    // phone_number_id (and verifies the signature with that agency's secret).
+    const agencyId = messages.length ? await getDefaultAgencyId() : '';
+
     // Handle sequentially and keep it lean; typically one message per event.
     for (const msg of messages) {
       try {
-        if (await isRateLimited(msg.from)) {
+        if (await isRateLimited(agencyId, msg.from)) {
           continue; // silently drop floods
         }
-        const reply = await runReceptionist(msg.from, msg.text, msg.profileName);
+        const reply = await runReceptionist(agencyId, msg.from, msg.text, msg.profileName);
         await sendWhatsAppText(msg.from, reply);
       } catch (e) {
         console.error('[whatsapp webhook] message handling error', e);

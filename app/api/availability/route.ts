@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isCarAvailable, getNextAvailableDate } from '@/lib/availability';
 import { availabilityQuerySchema } from '@/lib/validation';
+import { getDefaultAgencyId } from '@/lib/tenant';
 
 /**
  * GET /api/availability?carId=…&startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
@@ -28,10 +29,12 @@ export async function GET(request: NextRequest) {
   const { carId, startDate, endDate } = parsed.data;
 
   try {
-    const available = await isCarAvailable(carId, startDate, endDate);
+    // Phase 1: default agency. Phase 6 resolves the agency from the public URL slug.
+    const agencyId = await getDefaultAgencyId();
+    const available = await isCarAvailable(agencyId, carId, startDate, endDate);
     const nextDate = available
       ? null
-      : await getNextAvailableDate(carId, startDate, endDate);
+      : await getNextAvailableDate(agencyId, carId, startDate, endDate);
 
     return NextResponse.json({
       available,

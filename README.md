@@ -11,6 +11,37 @@ Prisma + PostgreSQL database (Supabase/Neon).
 
 ---
 
+## 🏢 V3: Multi-tenant SaaS (in progress — `v3` branch)
+
+The `v3` branch turns this single-agency app into a multi-tenant SaaS: each
+rental agency gets its own account, fleet, bookings, AI WhatsApp receptionist,
+dashboard, and Stripe subscription. See **[V3_PLAN.md](V3_PLAN.md)** for the full
+architecture and phased plan.
+
+**Phase 1 (data model) — done.** Adds `Agency` / `User` / `Invite` models and an
+`agencyId` on every tenant-owned row (`Car`, `Booking`, `Conversation`, `Lead`).
+The previously-global uniques are now tenant-scoped (`@@unique([agencyId, slug])`,
+`@@unique([agencyId, phone])`). All data access is scoped by `agencyId`; until
+auth (Phase 2) and public slug resolution (Phase 6) land, call sites resolve a
+single **default** agency via `getDefaultAgencyId()` (`lib/tenant.ts`), preserving
+v2 behaviour.
+
+**Upgrading an existing v2 database with data** (fresh/empty databases can skip
+the backfill — just `prisma migrate deploy` + `npm run db:seed`):
+
+```bash
+# 1. Apply the additive migration (adds nullable agencyId columns + new tables)
+npx prisma migrate deploy   # up to and including add_agency_user_tenancy
+# 2. Backfill existing rows onto a "default" agency
+npx tsx prisma/backfill-v3.ts
+# 3. Apply the tightening migration (agencyId NOT NULL + tenant-scoped uniques)
+npx prisma migrate deploy   # tenant_scope_constraints
+```
+
+No new environment variables are required for Phase 1.
+
+---
+
 ## ✨ Features
 
 - **WhatsApp booking system** — booking modal with live price estimate, date

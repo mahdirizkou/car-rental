@@ -31,10 +31,10 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isValidDate = (s: unknown): s is string =>
   typeof s === 'string' && DATE_RE.test(s) && !Number.isNaN(new Date(s).getTime());
 
-/** Resolve a car by slug OR id (the agent may pass either). */
-async function resolveCar(slugOrId: string) {
+/** Resolve a car by slug OR id, scoped to the agency (the agent may pass either). */
+async function resolveCar(agencyId: string, slugOrId: string) {
   return prisma.car.findFirst({
-    where: { OR: [{ id: slugOrId }, { slug: slugOrId }] },
+    where: { agencyId, OR: [{ id: slugOrId }, { slug: slugOrId }] },
   });
 }
 
@@ -51,10 +51,11 @@ function tierTable(car: {
 }
 
 /**
- * Build the tool set for one conversation. The customer's phone is captured in
- * the closure (never trusted from tool input) and used when creating bookings.
+ * Build the tool set for one conversation. The agencyId and the customer's phone
+ * are captured in the closure (never trusted from tool input): every tool query
+ * is scoped to this agency, and bookings use this phone.
  */
-function buildTools(phone: string) {
+function buildTools(agencyId: string, phone: string) {
   const currency = siteConfig.currency;
 
   const listAvailableCars = betaTool({
@@ -85,6 +86,7 @@ function buildTools(phone: string) {
       if (input.endDate < input.startDate)
         return 'Return date must be on or after the pickup date.';
       const cars = await findAvailableCars(
+        agencyId,
         input.startDate,
         input.endDate,
         input.category,
@@ -123,12 +125,12 @@ function buildTools(phone: string) {
     run: async (input: { car: string; startDate: string; endDate: string }) => {
       if (!isValidDate(input.startDate) || !isValidDate(input.endDate))
         return 'Invalid dates (use YYYY-MM-DD).';
-      const car = await resolveCar(input.car);
+      const car = await resolveCar(agencyId, input.car);
       if (!car) return 'Car not found.';
       if (!car.available) return `The ${car.name} is currently out of service.`;
-      const free = await isCarAvailable(car.id, input.startDate, input.endDate);
+      const free = await isCarAvailable(agencyId, car.id, input.startDate, input.endDate);
       if (free) return JSON.stringify({ car: car.name, available: true });
-      const next = await getNextAvailableDate(car.id, input.startDate, input.endDate);
+      const next = await getNextAvailableDate(agencyId, car.id, input.startDate, input.endDate);
       return JSON.stringify({
         car: car.name,
         available: false,
@@ -156,7 +158,7 @@ function buildTools(phone: string) {
         return 'Invalid dates (use YYYY-MM-DD).';
       if (input.endDate < input.startDate)
         return 'Return date must be on or after the pickup date.';
-      const car = await resolveCar(input.car);
+      const car = await resolveCar(agencyId, input.car);
       if (!car) return 'Car not found.';
       const days = calculateDays(input.startDate, input.endDate);
       const rate = rateForDays(tierTable(car), days);
@@ -197,7 +199,7 @@ function buildTools(phone: string) {
         return 'Invalid dates (use YYYY-MM-DD).';
       if (input.endDate < input.startDate)
         return 'Return date must be on or after the pickup date.';
-      const car = await resolveCar(input.car);
+      const car = await resolveCar(agencyId, input.car);
       if (!car) return 'Car not found.';
       if (!car.available) return `The ${car.name} is currently out of service.`;
 
@@ -207,12 +209,13 @@ function buildTools(phone: string) {
       try {
         await prisma.$transaction(async (tx) => {
           // Re-check availability inside the transaction (race-safe).
-          const free = await isCarAvailable(car.id, input.startDate, input.endDate, {
+          const free = await isCarAvailable(agencyId, car.id, input.startDate, input.endDate, {
             client: tx,
           });
           if (!free) throw new Error('CONFLICT');
           await tx.booking.create({
             data: {
+              agencyId,
               carId: car.id,
               customerName: input.customerName,
               phone,
@@ -227,7 +230,7 @@ function buildTools(phone: string) {
         });
       } catch (e) {
         if (e instanceof Error && e.message === 'CONFLICT') {
-          const next = await getNextAvailableDate(car.id, input.startDate, input.endDate);
+          const next = await getNextAvailableDate(agencyId, car.id, input.startDate, input.endDate);
           return JSON.stringify({
             booked: false,
             reason: 'just_taken',
@@ -281,6 +284,7 @@ RULES:
  * Callers send the returned text back over WhatsApp.
  */
 export async function runReceptionist(
+  agencyId: string,
   phone: string,
   userText: string,
   profileName?: string,
@@ -288,8 +292,8 @@ export async function runReceptionist(
   // Load or create the conversation + recent history. Do this BEFORE anything
   // else so the inbound message is always logged, even if the assistant is down.
   const conversation = await prisma.conversation.upsert({
-    where: { phone },
-    create: { phone, customerName: profileName ?? null },
+    where: { agencyId_phone: { agencyId, phone } },
+    create: { agencyId, phone, customerName: profileName ?? null },
     update: profileName ? { customerName: profileName } : {},
   });
 
@@ -326,7 +330,7 @@ export async function runReceptionist(
       model: MODEL,
       max_tokens: 1024,
       system: systemPrompt(),
-      tools: buildTools(phone),
+      tools: buildTools(agencyId, phone),
       messages,
       max_iterations: MAX_TOOL_ITERATIONS,
     });
@@ -360,11 +364,14 @@ export async function runReceptionist(
  * exceeded and the message should be dropped.
  */
 export async function isRateLimited(
+  agencyId: string,
   phone: string,
   limit = 12,
   windowSec = 60,
 ): Promise<boolean> {
-  const conversation = await prisma.conversation.findUnique({ where: { phone } });
+  const conversation = await prisma.conversation.findUnique({
+    where: { agencyId_phone: { agencyId, phone } },
+  });
   if (!conversation) return false;
   const since = new Date(Date.now() - windowSec * 1000);
   const count = await prisma.message.count({

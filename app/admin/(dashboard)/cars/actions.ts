@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
+import { getDefaultAgencyId } from '@/lib/tenant';
 import { carSchema, zodErrors, type CarInput } from '@/lib/validation';
 
 /** Shared shape returned to the car form for error display. */
@@ -115,9 +116,13 @@ export async function createCarAction(
   const parsed = parseCarForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
 
+  // Phase 1: default agency. Phase 2 derives agencyId from the session.
+  const agencyId = await getDefaultAgencyId();
+
   try {
     await prisma.car.create({
       data: {
+        agencyId,
         ...toCarColumns(parsed.data),
         images: {
           create: parsed.data.images.map((img, i) => ({ ...img, order: i })),

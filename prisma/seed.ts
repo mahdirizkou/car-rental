@@ -11,14 +11,33 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { cars } from '../data/cars';
+import { siteConfig } from '../data/config';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log(`Seeding ${cars.length} cars…`);
+  // v3: every car belongs to an agency. Seed into the "default" agency (the same
+  // one the v3 backfill creates), so a fresh database is immediately usable.
+  const agency = await prisma.agency.upsert({
+    where: { slug: 'default' },
+    update: {},
+    create: {
+      slug: 'default',
+      name: siteConfig.brand,
+      email: siteConfig.email,
+      phone: siteConfig.phone,
+      city: siteConfig.city,
+      country: siteConfig.country,
+      defaultCurrency: siteConfig.currency,
+      defaultLocale: 'en',
+    },
+  });
+
+  console.log(`Seeding ${cars.length} cars into agency "${agency.slug}"…`);
 
   for (const car of cars) {
     const data = {
+      agencyId: agency.id,
       slug: car.slug,
       name: car.name,
       brand: car.brand,
@@ -45,7 +64,7 @@ async function main() {
     };
 
     const created = await prisma.car.upsert({
-      where: { slug: car.slug },
+      where: { agencyId_slug: { agencyId: agency.id, slug: car.slug } },
       create: data,
       update: data,
     });
