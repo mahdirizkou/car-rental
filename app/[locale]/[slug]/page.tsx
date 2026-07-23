@@ -26,7 +26,8 @@ export async function generateMetadata({
   if (!agency) return {};
   const place = [agency.city, agency.country].filter(Boolean).join(', ');
   return {
-    title: `${agency.name}${place ? ` — Car rental in ${place}` : ' — Car rental'}`,
+    // absolute → don't inherit the platform "| <brand>" title template.
+    title: { absolute: `${agency.name}${place ? ` — Car rental in ${place}` : ' — Car rental'}` },
     robots: { index: true, follow: true },
   };
 }

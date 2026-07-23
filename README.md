@@ -138,6 +138,31 @@ Business number instead of one global env config:
   it under the dynamic `[slug]` segment (static marketing routes win, and those
   names — plus `dashboard`, `login`, etc. — are reserved slugs).
 
+**Phase 7 (superadmin + polish) — done.**
+
+- A `SUPERADMIN`-only console at **[/platform](app/platform/page.tsx)** lists every
+  agency with its plan, subscription status, usage, join date, and an estimated
+  MRR, and can **suspend / un-suspend** an agency. Suspending flips the agency
+  inactive everywhere: writes blocked, receptionist off, and its public storefront
+  returns 404.
+- Create a superadmin (no agency; logs in at `/login` like anyone else, then lands
+  on `/platform`):
+
+```bash
+SUPERADMIN_EMAIL=you@platform.com SUPERADMIN_PASSWORD=... npx tsx prisma/create-superadmin.ts
+```
+
+### Definition of done ✅
+
+A new owner can **sign up** → land on an empty **dashboard** on a 14-day trial →
+follow the **onboarding checklist** to add cars, connect their **own WhatsApp
+number**, and choose a plan → take a **WhatsApp booking** handled by the AI
+receptionist scoped to their fleet → **subscribe via Stripe Checkout**. A second
+agency shares **zero** data (proven by `npm run test:isolation`). Cancelling in
+the Stripe Customer Portal flips the agency's status via the webhook and gates
+writes after the grace period. `npm run build`, `npm run type-check`, and
+`npm run lint` all pass.
+
 ---
 
 ## ✨ Features

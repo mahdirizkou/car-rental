@@ -26,7 +26,10 @@ export async function generateMetadata({
   if (!agency) return {};
   const car = await getCarBySlug(agency.id, params.carSlug);
   if (!car) return {};
-  return { title: `${car.name} — ${agency.name}`, robots: { index: true, follow: true } };
+  return {
+    title: { absolute: `${car.name} — ${agency.name}` },
+    robots: { index: true, follow: true },
+  };
 }
 
 export default async function StorefrontCarDetail({
