@@ -35,15 +35,10 @@ async function main() {
       country: siteConfig.country,
       defaultCurrency: siteConfig.currency,
       defaultLocale: 'en',
-      // Carry the existing global WhatsApp config onto the default agency so the
-      // receptionist keeps routing after Phase 5 wires per-tenant lookups.
-      whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || null,
-      whatsappAccessToken: process.env.WHATSAPP_ACCESS_TOKEN || null,
-      whatsappAppSecret: process.env.WHATSAPP_APP_SECRET || null,
-      whatsappVerifyToken: process.env.WHATSAPP_VERIFY_TOKEN || null,
-      whatsappEnabled: Boolean(
-        process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID,
-      ),
+      // WhatsApp is configured per-agency in the dashboard (Phase 5), where the
+      // tokens are encrypted at rest. We intentionally do NOT copy the old global
+      // WHATSAPP_* env tokens here (that would store them unencrypted); the owner
+      // re-connects the number from Dashboard → WhatsApp.
     },
   });
 

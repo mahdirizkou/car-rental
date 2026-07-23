@@ -3,14 +3,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { prisma } from '@/lib/db';
 import { tenantDb } from '@/lib/tenant';
-import { siteConfig } from '@/data/config';
 import { calculateDays, rateForDays, formatPrice } from '@/lib/pricing';
 import {
   isCarAvailable,
   getNextAvailableDate,
   findAvailableCars,
 } from '@/lib/availability';
-import { pick } from '@/i18n';
 import { revalidateCarPages, revalidateAdmin } from '@/lib/revalidate';
 
 /**
@@ -56,9 +54,7 @@ function tierTable(car: {
  * are captured in the closure (never trusted from tool input): every tool query
  * is scoped to this agency, and bookings use this phone.
  */
-function buildTools(agencyId: string, phone: string) {
-  const currency = siteConfig.currency;
-
+function buildTools(agencyId: string, phone: string, currency: string) {
   const listAvailableCars = betaTool({
     name: 'list_available_cars',
     description:
@@ -259,13 +255,22 @@ function buildTools(agencyId: string, phone: string) {
   return [listAvailableCars, checkAvailability, getPriceQuote, createBooking];
 }
 
-/** The receptionist system prompt, grounded in the agency's real config. */
-function systemPrompt(): string {
-  const locations = siteConfig.locations.map((l) => pick(l, 'en')).join(', ');
-  const today = new Date().toISOString().slice(0, 10);
-  return `You are the friendly WhatsApp receptionist for ${siteConfig.brand}, a car rental agency in ${siteConfig.city}, ${siteConfig.country}. Today's date is ${today}. Prices are in ${siteConfig.currency}.
+/** Minimal agency context the receptionist needs (resolved per webhook call). */
+export interface AgencyContext {
+  id: string;
+  name: string;
+  city: string | null;
+  country: string | null;
+  currency: string;
+}
 
-Pickup / drop-off locations: ${locations}.
+/** The receptionist system prompt, grounded in the agency's real config. */
+function systemPrompt(agency: AgencyContext): string {
+  const location = [agency.city, agency.country].filter(Boolean).join(', ');
+  const today = new Date().toISOString().slice(0, 10);
+  return `You are the friendly WhatsApp receptionist for ${agency.name}${location ? `, a car rental agency in ${location}` : ', a car rental agency'}. Today's date is ${today}. Prices are in ${agency.currency}.
+
+Ask the customer for their preferred pickup / drop-off location when relevant.
 
 LANGUAGE: Reply in the SAME language the customer uses — French, Arabic, Moroccan Darija (often written in Latin letters, e.g. "wach kayn chi tomobil dispo?"), or English. Match their language and tone naturally.
 
@@ -285,11 +290,12 @@ RULES:
  * Callers send the returned text back over WhatsApp.
  */
 export async function runReceptionist(
-  agencyId: string,
+  agency: AgencyContext,
   phone: string,
   userText: string,
   profileName?: string,
 ): Promise<string> {
+  const agencyId = agency.id;
   // Load or create the conversation + recent history. Do this BEFORE anything
   // else so the inbound message is always logged, even if the assistant is down.
   const conversation = await prisma.conversation.upsert({
@@ -330,8 +336,8 @@ export async function runReceptionist(
     const final = await client.beta.messages.toolRunner({
       model: MODEL,
       max_tokens: 1024,
-      system: systemPrompt(),
-      tools: buildTools(agencyId, phone),
+      system: systemPrompt(agency),
+      tools: buildTools(agencyId, phone, agency.currency),
       messages,
       max_iterations: MAX_TOOL_ITERATIONS,
     });
@@ -379,4 +385,22 @@ export async function isRateLimited(
     where: { conversationId: conversation.id, role: 'user', createdAt: { gte: since } },
   });
   return count >= limit;
+}
+
+/**
+ * Count the AI receptionist replies (assistant messages) this agency has sent
+ * since the start of the current calendar month — used to enforce the plan's
+ * monthly AI message cap. Messages are scoped through their agency's
+ * conversations (Message has no direct agencyId).
+ */
+export async function countAiMessagesThisPeriod(agencyId: string): Promise<number> {
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  return prisma.message.count({
+    where: {
+      role: 'assistant',
+      createdAt: { gte: monthStart },
+      conversation: { agencyId },
+    },
+  });
 }

@@ -103,6 +103,26 @@ Local webhook testing:
 stripe listen --forward-to localhost:3000/api/stripe/webhook
 ```
 
+**Phase 5 (per-tenant WhatsApp) — done.** Each agency connects its own WhatsApp
+Business number instead of one global env config:
+
+- WhatsApp config lives on the Agency (`whatsappPhoneNumberId`, verify token,
+  access token, app secret, `whatsappEnabled`). The access token and app secret
+  are **encrypted at rest** (AES-256-GCM, [lib/crypto.ts](lib/crypto.ts), keyed by
+  `TENANT_SECRET`).
+- The single webhook ([/api/whatsapp/webhook](app/api/whatsapp/webhook/route.ts))
+  routes inbound events by the payload's `phone_number_id` → owning agency,
+  verifies the `X-Hub-Signature-256` HMAC with **that agency's** app secret, then
+  runs the receptionist scoped to that agency's fleet. The GET verify handshake
+  resolves the agency by its verify token.
+- `runReceptionist` / `sendWhatsAppText` take the resolved agency config (no
+  globals). The plan's monthly AI cap and the receptionist entitlement are
+  enforced; over cap / plan excludes it → a canned fallback reply.
+- Owners connect their number at **[/dashboard/whatsapp](app/dashboard/whatsapp/page.tsx)**
+  (paste Meta creds, see the exact webhook URL + verify token, toggle on/off).
+- New env: `TENANT_SECRET` (secret encryption). The global `WHATSAPP_*` env vars
+  are **gone**; `ANTHROPIC_API_KEY` stays a single platform-level key.
+
 ---
 
 ## ✨ Features

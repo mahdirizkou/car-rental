@@ -131,6 +131,16 @@ export const acceptInviteSchema = z.object({
   password: passwordField,
 });
 
+/** Per-agency WhatsApp receptionist config (dashboard settings form). */
+export const whatsappConfigSchema = z.object({
+  phoneNumberId: z.string().trim().max(64).optional().default(''),
+  verifyToken: z.string().trim().max(128).optional().default(''),
+  // Secrets: blank means "leave the stored value unchanged".
+  accessToken: z.string().trim().optional().default(''),
+  appSecret: z.string().trim().optional().default(''),
+  enabled: z.coerce.boolean().default(false),
+});
+
 /** Flatten zod issues into { fieldPath: message } for form display. */
 export function zodErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
