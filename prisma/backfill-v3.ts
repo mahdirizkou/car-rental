@@ -15,6 +15,7 @@
  * =============================================================================
  */
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import { siteConfig } from '../data/config';
 
 const prisma = new PrismaClient();
@@ -47,6 +48,34 @@ async function main() {
   });
 
   console.log(`Default agency: ${agency.name} (${agency.id})`);
+
+  // Migrate the v2 env admin into a real OWNER user for the default agency, so
+  // existing installs keep a working login. Uses ADMIN_EMAIL / ADMIN_PASSWORD if
+  // set; otherwise skip (new agencies are created via the signup flow).
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (adminEmail && adminPassword) {
+    const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
+    if (!existing) {
+      const user = await prisma.user.create({
+        data: {
+          email: adminEmail,
+          hashedPassword: await bcrypt.hash(adminPassword, 12),
+          role: 'OWNER',
+          agencyId: agency.id,
+        },
+      });
+      await prisma.agency.update({
+        where: { id: agency.id },
+        data: { ownerUserId: user.id },
+      });
+      console.log(`Owner user created: ${adminEmail}`);
+    } else {
+      console.log(`Owner user already exists: ${adminEmail}`);
+    }
+  } else {
+    console.log('No ADMIN_EMAIL/ADMIN_PASSWORD set — skipping owner creation.');
+  }
 
   // Raw SQL on purpose: this runs against the INTERIM schema (after the additive
   // `add_agency_user_tenancy` migration, before `tenant_scope_constraints` makes

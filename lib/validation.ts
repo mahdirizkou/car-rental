@@ -89,6 +89,48 @@ export const availabilityQuerySchema = z
     path: ['endDate'],
   });
 
+/* -------------------------------------------------------------------------- */
+/*                              AUTH & ACCOUNTS (v3)                           */
+/* -------------------------------------------------------------------------- */
+
+const emailField = z.string().trim().toLowerCase().email('Enter a valid email');
+const passwordField = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(200, 'Password is too long');
+
+export const loginSchema = z.object({
+  email: emailField,
+  password: z.string().min(1, 'Password is required'),
+});
+
+export const signupSchema = z.object({
+  agencyName: z.string().trim().min(2, 'Agency name is required'),
+  name: z.string().trim().max(120).optional(),
+  email: emailField,
+  password: passwordField,
+});
+
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(10, 'Invalid reset link'),
+  password: passwordField,
+});
+
+export const inviteSchema = z.object({
+  email: emailField,
+  role: z.enum(['STAFF', 'OWNER']).default('STAFF'),
+});
+
+export const acceptInviteSchema = z.object({
+  token: z.string().min(10, 'Invalid invite link'),
+  name: z.string().trim().max(120).optional(),
+  password: passwordField,
+});
+
 /** Flatten zod issues into { fieldPath: message } for form display. */
 export function zodErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

@@ -24,8 +24,8 @@ export function revalidateCarPages(carSlug: string): void {
   }
 }
 
-/** Revalidate the admin dashboard home and bookings list. */
+/** Revalidate the dashboard home and bookings list. */
 export function revalidateAdmin(): void {
-  revalidatePath('/admin');
-  revalidatePath('/admin/bookings');
+  revalidatePath('/dashboard');
+  revalidatePath('/dashboard/bookings');
 }

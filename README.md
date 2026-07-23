@@ -6,8 +6,9 @@ there's **no payment gateway** to manage.
 
 Built with **Next.js 14 (App Router)**, **TypeScript**, and **Tailwind CSS**.
 Fully server-rendered for SEO, mobile-first, and ready to deploy on **Vercel**.
-Includes a password-protected **Admin Dashboard** (see below) backed by a
-Prisma + PostgreSQL database (Supabase/Neon).
+Includes a per-agency **Dashboard** (see below) backed by a Prisma + PostgreSQL
+database (Supabase/Neon). **v3 turns this into a multi-tenant SaaS** — see the
+V3 section below.
 
 ---
 
@@ -40,6 +41,29 @@ npx prisma migrate deploy   # tenant_scope_constraints
 
 No new environment variables are required for Phase 1.
 
+**Phase 2 (auth & accounts) — done.** Replaces the single env-var admin with real
+accounts:
+
+- `User` model (bcrypt-hashed passwords) + a session cookie carrying
+  `{ userId, agencyId, role }` (`jose`, as before).
+- **Sign up** at `/signup` (creates the agency + OWNER user + 14-day trial),
+  **log in** at `/login`, **log out**, **forgot/reset password**, and an
+  **invite-teammate** flow (`/dashboard/team` → emailed `/invite/<token>` link).
+  Password-reset and invite emails are logged to the server console in dev (swap
+  `lib/mailer.ts` for a real provider later).
+- Guards `requireUser()` / `requireOwner()` / `requireSuperadmin()`; the
+  middleware protects `/dashboard/**` and redirects to `/login`.
+- The dashboard moved from `/admin` to `/dashboard` (old links 301 to the new
+  path) and every query is scoped to the signed-in user's agency.
+- New env var: `NEXT_PUBLIC_APP_URL` (base URL for email links). `AUTH_SECRET`
+  still signs the session. `ADMIN_EMAIL` / `ADMIN_PASSWORD` are **no longer a
+  login** — they only seed the default agency's owner during the v3 backfill.
+
+Migrating an existing v2 install? After the backfill, set `ADMIN_EMAIL` /
+`ADMIN_PASSWORD` and re-run `npx tsx prisma/backfill-v3.ts` once to turn the old
+admin into the default agency's OWNER; then log in at `/login`. Fresh installs
+just use `/signup`.
+
 ---
 
 ## ✨ Features
@@ -47,10 +71,10 @@ No new environment variables are required for Phase 1.
 - **WhatsApp booking system** — booking modal with live price estimate, date
   validation, and pre-filled `wa.me` deep links. Floating pulse button on every
   page, plus header/footer quick links.
-- **Admin Dashboard** (`/admin`) — password-protected panel to manage the fleet
-  (full CRUD with image upload), log WhatsApp bookings, track click leads, and
-  view statistics charts. Cars are stored in a database; changes appear on the
-  public site automatically via revalidation.
+- **Agency Dashboard** (`/dashboard`) — per-agency panel to manage the fleet
+  (full CRUD with image upload), log WhatsApp bookings, track click leads, view
+  statistics charts, and invite teammates. Cars are stored in a database; changes
+  appear on the public site automatically via revalidation.
 - **Complete SEO** — SSR/SSG, per-page meta titles & descriptions, canonical
   URLs, Open Graph/Twitter cards, auto `sitemap.xml` + `robots.txt`, JSON-LD
   structured data (AutoRental, Product/Offer, FAQPage, BreadcrumbList, Review,
@@ -82,7 +106,7 @@ npm install
 cp .env.local.example .env.local   # Windows PowerShell: copy .env.local.example .env.local
 
 # 3. Open .env.local and set NEXT_PUBLIC_WHATSAPP_NUMBER, your Postgres
-#    DATABASE_URL + DIRECT_URL, and ADMIN_EMAIL / ADMIN_PASSWORD / AUTH_SECRET
+#    DATABASE_URL + DIRECT_URL, and AUTH_SECRET (accounts are created via /signup)
 
 # 4. Create the database schema and seed it with the example cars
 npm run db:migrate      # applies migrations to your Postgres database
@@ -92,8 +116,9 @@ npm run db:seed         # imports the 8 cars from data/cars.ts
 npm run dev
 ```
 
-Then open **http://localhost:3000** (public site) and
-**http://localhost:3000/admin** (dashboard).
+Then open **http://localhost:3000** (public site) and create an agency account
+at **http://localhost:3000/signup** — it drops you into the dashboard at
+**/dashboard**. (Migrating a v2 database? See the V3 section above.)
 
 Other scripts:
 
@@ -203,10 +228,11 @@ After your site is live:
 
 ---
 
-## 🔐 Admin Dashboard
+## 🔐 Agency Dashboard
 
-A password-protected admin panel at **`/admin`** for managing everything without
-touching code.
+A per-agency dashboard at **`/dashboard`** (v2's `/admin`) for managing everything
+without touching code. Each agency signs in with its own account (see the V3
+section above); every page is scoped to that agency.
 
 ### What it does
 
@@ -256,27 +282,28 @@ Add these to `.env` (or `.env.local`) — they are **server-side only**:
 # Postgres (Supabase/Neon) — see .env.local.example for how to get both URLs
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:6543/postgres?pgbouncer=true&connection_limit=1"
 DIRECT_URL="postgresql://USER:PASSWORD@HOST:5432/postgres"
-ADMIN_EMAIL=admin@example.com       # login email
-ADMIN_PASSWORD=change-me-please     # login password  ← CHANGE THIS
 AUTH_SECRET=long-random-string      # signs the session cookie (openssl rand -base64 32)
+# ADMIN_EMAIL / ADMIN_PASSWORD are NOT a login in v3 — they only seed the default
+# agency's owner during the v3 backfill (see the V3 section above). Leave blank
+# on fresh installs and create the first account via /signup.
 ```
 
-**Default credentials** are whatever you set in `ADMIN_EMAIL` / `ADMIN_PASSWORD`
-(the example file ships with `admin@example.com` / `change-me-please` — change
-them before deploying). Sessions are a signed httpOnly cookie valid for 7 days;
-rotating `AUTH_SECRET` logs everyone out.
+Accounts are real `User` rows (bcrypt-hashed). Sessions are a signed httpOnly
+cookie carrying `{ userId, agencyId, role }`, valid for 7 days; rotating
+`AUTH_SECRET` logs everyone out.
 
 ### Setup / migrations / seed
 
 ```bash
 npm run db:migrate     # create/update the database from prisma/schema.prisma
-npm run db:seed        # import the cars from data/cars.ts
+npm run db:seed        # seed the default agency + cars from data/cars.ts
 npm run db:studio      # (optional) browse the data visually
 ```
 
-Then sign in at **`/admin/login`**. All `/admin/*` routes are guarded by the
-middleware (no locale prefix), and every server action / API route re-checks the
-session with `requireAdmin()`.
+Then create an account at **`/signup`** and sign in at **`/login`**. All
+`/dashboard/*` routes are guarded by the middleware (no locale prefix), and every
+server action / API route re-checks the session with `requireUser()` /
+`requireOwner()` and scopes queries by the session's `agencyId`.
 
 ---
 
