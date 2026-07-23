@@ -64,6 +64,17 @@ Migrating an existing v2 install? After the backfill, set `ADMIN_EMAIL` /
 admin into the default agency's OWNER; then log in at `/login`. Fresh installs
 just use `/signup`.
 
+**Phase 3 (tenant scoping) — done.** Every filtered read / bulk write on tenant
+data goes through the enforced `tenantDb(agencyId)` helper ([lib/tenant.ts](lib/tenant.ts)),
+which injects `where: { agencyId }` so a call site can't forget the scope
+(`create` is already compile-enforced because `agencyId` is a required column).
+An automated cross-tenant isolation test proves Agency A can never read or write
+Agency B's data:
+
+```bash
+npm run test:isolation
+```
+
 ---
 
 ## ✨ Features

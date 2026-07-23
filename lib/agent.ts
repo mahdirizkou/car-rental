@@ -2,6 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { prisma } from '@/lib/db';
+import { tenantDb } from '@/lib/tenant';
 import { siteConfig } from '@/data/config';
 import { calculateDays, rateForDays, formatPrice } from '@/lib/pricing';
 import {
@@ -33,8 +34,8 @@ const isValidDate = (s: unknown): s is string =>
 
 /** Resolve a car by slug OR id, scoped to the agency (the agent may pass either). */
 async function resolveCar(agencyId: string, slugOrId: string) {
-  return prisma.car.findFirst({
-    where: { agencyId, OR: [{ id: slugOrId }, { slug: slugOrId }] },
+  return tenantDb(agencyId).car.findFirst({
+    where: { OR: [{ id: slugOrId }, { slug: slugOrId }] },
   });
 }
 

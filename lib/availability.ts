@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
+import { tenantDb } from '@/lib/tenant';
 
 /**
  * =============================================================================
@@ -49,13 +50,11 @@ export async function isCarAvailable(
   endDate: string | Date,
   opts: { excludeBookingId?: string; client?: Db } = {},
 ): Promise<boolean> {
-  const db = opts.client ?? prisma;
   const start = toDate(startDate);
   const end = toDate(endDate);
 
-  const overlapping = await db.booking.count({
+  const overlapping = await tenantDb(agencyId, opts.client).booking.count({
     where: {
-      agencyId,
       carId,
       status: { in: [...BUSY_STATUSES] },
       startDate: { lt: end },
@@ -77,10 +76,8 @@ export async function getUnavailableRanges(
   fromDate: Date = new Date(),
   client?: Db,
 ): Promise<BusyRange[]> {
-  const db = client ?? prisma;
-  return db.booking.findMany({
+  return tenantDb(agencyId, client).booking.findMany({
     where: {
-      agencyId,
       carId,
       status: { in: [...BUSY_STATUSES] },
       endDate: { gt: fromDate },
@@ -102,13 +99,11 @@ export async function getNextAvailableDate(
   endDate: string | Date,
   client?: Db,
 ): Promise<Date | null> {
-  const db = client ?? prisma;
   const start = toDate(startDate);
   const end = toDate(endDate);
 
-  const conflicts = await db.booking.findMany({
+  const conflicts = await tenantDb(agencyId, client).booking.findMany({
     where: {
-      agencyId,
       carId,
       status: { in: [...BUSY_STATUSES] },
       startDate: { lt: end },
@@ -134,18 +129,17 @@ export async function findAvailableCars(
   category?: string,
   client?: Db,
 ) {
-  const db = client ?? prisma;
+  const scoped = tenantDb(agencyId, client);
   const start = toDate(startDate);
   const end = toDate(endDate);
 
   const [cars, busy] = await Promise.all([
-    db.car.findMany({
-      where: { agencyId, available: true, ...(category ? { category } : {}) },
+    scoped.car.findMany({
+      where: { available: true, ...(category ? { category } : {}) },
       orderBy: { createdAt: 'asc' },
     }),
-    db.booking.findMany({
+    scoped.booking.findMany({
       where: {
-        agencyId,
         status: { in: [...BUSY_STATUSES] },
         startDate: { lt: end },
         endDate: { gt: start },

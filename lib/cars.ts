@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { tenantDb } from '@/lib/tenant';
 import type { Car, CarCategory } from '@/types';
 import type { Car as DbCar, CarImage as DbCarImage } from '@prisma/client';
 
@@ -78,8 +79,8 @@ export async function getAllCars(
   agencyId: string,
   onlyAvailable = false,
 ): Promise<Car[]> {
-  const rows = await prisma.car.findMany({
-    where: { agencyId, ...(onlyAvailable ? { available: true } : {}) },
+  const rows = await tenantDb(agencyId).car.findMany({
+    where: onlyAvailable ? { available: true } : undefined,
     include: withImages,
     orderBy: { createdAt: 'asc' },
   });
@@ -100,8 +101,8 @@ export async function getCarBySlug(
 
 /** Cars flagged as featured in the agency (for the homepage). */
 export async function getFeaturedCars(agencyId: string): Promise<Car[]> {
-  const rows = await prisma.car.findMany({
-    where: { agencyId, featured: true, available: true },
+  const rows = await tenantDb(agencyId).car.findMany({
+    where: { featured: true, available: true },
     include: withImages,
     orderBy: { createdAt: 'asc' },
   });
@@ -118,9 +119,8 @@ export async function getRelatedCars(
     where: { agencyId_slug: { agencyId, slug } },
   });
   if (!current) return [];
-  const rows = await prisma.car.findMany({
+  const rows = await tenantDb(agencyId).car.findMany({
     where: {
-      agencyId,
       slug: { not: slug },
       category: current.category,
       available: true,
@@ -134,8 +134,7 @@ export async function getRelatedCars(
 
 /** All distinct categories present in the agency's fleet. */
 export async function getCategories(agencyId: string): Promise<CarCategory[]> {
-  const rows = await prisma.car.findMany({
-    where: { agencyId },
+  const rows = await tenantDb(agencyId).car.findMany({
     select: { category: true },
     distinct: ['category'],
   });

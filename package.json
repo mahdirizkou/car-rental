@@ -12,7 +12,8 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test:isolation": "tsx --conditions=react-server tests/tenant-isolation.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

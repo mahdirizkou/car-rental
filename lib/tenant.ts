@@ -1,4 +1,5 @@
 import 'server-only';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 
 /**
@@ -44,4 +45,104 @@ export async function getDefaultAgencyId(): Promise<string> {
   }
   cachedDefaultAgencyId = agency.id;
   return agency.id;
+}
+
+/**
+ * =============================================================================
+ * tenantDb(agencyId) — the enforced scoped-query helper
+ * =============================================================================
+ * The sanctioned way to read/update/delete tenant data. Every method injects
+ * `where: { agencyId }`, so a call site physically cannot forget the scope. Pass
+ * a transaction client as the 2nd arg to run inside a `$transaction`.
+ *
+ * CONVENTION (see V3_PLAN.md §4 / §8):
+ *   - Filtered reads + bulk writes (findMany/findFirst/count/aggregate/
+ *     updateMany/deleteMany) MUST go through tenantDb — never call
+ *     `prisma.<car|booking|conversation|lead>.<same method>` directly.
+ *   - `create` is already compile-time safe: `agencyId` is a REQUIRED column, so
+ *     TypeScript rejects any create/upsert that omits it. Those stay explicit.
+ *   - Compound-unique lookups (`agencyId_slug`, `agencyId_phone`) already embed
+ *     agencyId in the key, so they may stay direct.
+ *   - `Message` has no agencyId; it is reached only through an agency-scoped
+ *     `Conversation`, so its queries are transitively scoped.
+ *   - Superadmin + Stripe/WhatsApp webhooks resolve the agency explicitly and are
+ *     the only sanctioned cross-tenant paths.
+ * =============================================================================
+ */
+
+type TenantClient = typeof prisma | Prisma.TransactionClient;
+
+export function tenantDb(agencyId: string, client: TenantClient = prisma) {
+  const db = client;
+  const scope = <W>(where: W | undefined) =>
+    ({ ...(where ?? {}), agencyId } as W & { agencyId: string });
+
+  return {
+    car: {
+      findMany: <T extends Prisma.CarFindManyArgs>(
+        args?: Prisma.SelectSubset<T, Prisma.CarFindManyArgs>,
+      ) => {
+        const a = (args ?? {}) as Prisma.CarFindManyArgs;
+        return db.car.findMany({ ...a, where: scope(a.where) }) as Prisma.PrismaPromise<
+          Array<Prisma.CarGetPayload<T>>
+        >;
+      },
+      findFirst: <T extends Prisma.CarFindFirstArgs>(
+        args?: Prisma.SelectSubset<T, Prisma.CarFindFirstArgs>,
+      ) => {
+        const a = (args ?? {}) as Prisma.CarFindFirstArgs;
+        return db.car.findFirst({ ...a, where: scope(a.where) }) as Prisma.PrismaPromise<Prisma.CarGetPayload<T> | null>;
+      },
+      count: (args?: Omit<Prisma.CarCountArgs, 'where'> & { where?: Prisma.CarWhereInput }) =>
+        db.car.count({ ...args, where: scope(args?.where) }),
+      updateMany: (args: Omit<Prisma.CarUpdateManyArgs, 'where'> & { where?: Prisma.CarWhereInput }) =>
+        db.car.updateMany({ ...args, where: scope(args.where) }),
+      deleteMany: (args?: Omit<Prisma.CarDeleteManyArgs, 'where'> & { where?: Prisma.CarWhereInput }) =>
+        db.car.deleteMany({ ...args, where: scope(args?.where) }),
+    },
+    booking: {
+      findMany: <T extends Prisma.BookingFindManyArgs>(
+        args?: Prisma.SelectSubset<T, Prisma.BookingFindManyArgs>,
+      ) => {
+        const a = (args ?? {}) as Prisma.BookingFindManyArgs;
+        return db.booking.findMany({ ...a, where: scope(a.where) }) as Prisma.PrismaPromise<
+          Array<Prisma.BookingGetPayload<T>>
+        >;
+      },
+      findFirst: <T extends Prisma.BookingFindFirstArgs>(
+        args?: Prisma.SelectSubset<T, Prisma.BookingFindFirstArgs>,
+      ) => {
+        const a = (args ?? {}) as Prisma.BookingFindFirstArgs;
+        return db.booking.findFirst({ ...a, where: scope(a.where) }) as Prisma.PrismaPromise<Prisma.BookingGetPayload<T> | null>;
+      },
+      count: (args?: Omit<Prisma.BookingCountArgs, 'where'> & { where?: Prisma.BookingWhereInput }) =>
+        db.booking.count({ ...args, where: scope(args?.where) }),
+      updateMany: (args: Omit<Prisma.BookingUpdateManyArgs, 'where'> & { where?: Prisma.BookingWhereInput }) =>
+        db.booking.updateMany({ ...args, where: scope(args.where) }),
+      deleteMany: (args?: Omit<Prisma.BookingDeleteManyArgs, 'where'> & { where?: Prisma.BookingWhereInput }) =>
+        db.booking.deleteMany({ ...args, where: scope(args?.where) }),
+    },
+    conversation: {
+      findFirst: <T extends Prisma.ConversationFindFirstArgs>(
+        args?: Prisma.SelectSubset<T, Prisma.ConversationFindFirstArgs>,
+      ) => {
+        const a = (args ?? {}) as Prisma.ConversationFindFirstArgs;
+        return db.conversation.findFirst({ ...a, where: scope(a.where) }) as Prisma.PrismaPromise<Prisma.ConversationGetPayload<T> | null>;
+      },
+      count: (args?: Omit<Prisma.ConversationCountArgs, 'where'> & { where?: Prisma.ConversationWhereInput }) =>
+        db.conversation.count({ ...args, where: scope(args?.where) }),
+    },
+    lead: {
+      findMany: <T extends Prisma.LeadFindManyArgs>(
+        args?: Prisma.SelectSubset<T, Prisma.LeadFindManyArgs>,
+      ) => {
+        const a = (args ?? {}) as Prisma.LeadFindManyArgs;
+        return db.lead.findMany({ ...a, where: scope(a.where) }) as Prisma.PrismaPromise<
+          Array<Prisma.LeadGetPayload<T>>
+        >;
+      },
+      count: (args?: Omit<Prisma.LeadCountArgs, 'where'> & { where?: Prisma.LeadWhereInput }) =>
+        db.lead.count({ ...args, where: scope(args?.where) }),
+    },
+  };
 }
