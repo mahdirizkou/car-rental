@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
+import { tenantDb } from '@/lib/tenant';
 
 /**
  * =============================================================================
@@ -43,16 +44,16 @@ export function toDate(input: string | Date): Date {
  * @param opts.client            Prisma client / transaction client to use.
  */
 export async function isCarAvailable(
+  agencyId: string,
   carId: string,
   startDate: string | Date,
   endDate: string | Date,
   opts: { excludeBookingId?: string; client?: Db } = {},
 ): Promise<boolean> {
-  const db = opts.client ?? prisma;
   const start = toDate(startDate);
   const end = toDate(endDate);
 
-  const overlapping = await db.booking.count({
+  const overlapping = await tenantDb(agencyId, opts.client).booking.count({
     where: {
       carId,
       status: { in: [...BUSY_STATUSES] },
@@ -70,12 +71,12 @@ export async function isCarAvailable(
  * Only returns ranges that end after `fromDate` (default: now).
  */
 export async function getUnavailableRanges(
+  agencyId: string,
   carId: string,
   fromDate: Date = new Date(),
   client?: Db,
 ): Promise<BusyRange[]> {
-  const db = client ?? prisma;
-  return db.booking.findMany({
+  return tenantDb(agencyId, client).booking.findMany({
     where: {
       carId,
       status: { in: [...BUSY_STATUSES] },
@@ -92,16 +93,16 @@ export async function getUnavailableRanges(
  * bookings — i.e. when the car is handed back — or null if already free.
  */
 export async function getNextAvailableDate(
+  agencyId: string,
   carId: string,
   startDate: string | Date,
   endDate: string | Date,
   client?: Db,
 ): Promise<Date | null> {
-  const db = client ?? prisma;
   const start = toDate(startDate);
   const end = toDate(endDate);
 
-  const conflicts = await db.booking.findMany({
+  const conflicts = await tenantDb(agencyId, client).booking.findMany({
     where: {
       carId,
       status: { in: [...BUSY_STATUSES] },
@@ -122,21 +123,22 @@ export async function getNextAvailableDate(
  * Returns the raw Car rows (callers map to whatever shape they need).
  */
 export async function findAvailableCars(
+  agencyId: string,
   startDate: string | Date,
   endDate: string | Date,
   category?: string,
   client?: Db,
 ) {
-  const db = client ?? prisma;
+  const scoped = tenantDb(agencyId, client);
   const start = toDate(startDate);
   const end = toDate(endDate);
 
   const [cars, busy] = await Promise.all([
-    db.car.findMany({
+    scoped.car.findMany({
       where: { available: true, ...(category ? { category } : {}) },
       orderBy: { createdAt: 'asc' },
     }),
-    db.booking.findMany({
+    scoped.booking.findMany({
       where: {
         status: { in: [...BUSY_STATUSES] },
         startDate: { lt: end },

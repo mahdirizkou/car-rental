@@ -1,46 +1,35 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { timingSafeEqual } from 'crypto';
 import {
   SESSION_COOKIE,
   createSessionToken,
   verifySessionToken,
+  type SessionPayload,
 } from '@/lib/auth-edge';
 
 /**
  * -----------------------------------------------------------------------------
- * ADMIN AUTH (server helpers)
+ * AUTH (server helpers) — v3 multi-tenant
  * -----------------------------------------------------------------------------
- * Credentials come from env vars (ADMIN_EMAIL / ADMIN_PASSWORD). The session is
- * a signed httpOnly cookie (see lib/auth-edge.ts). EVERY server action and API
- * route that mutates data must call `requireAdmin()` first.
+ * Users authenticate with email + password (bcrypt, see lib/password.ts). The
+ * session is a signed httpOnly cookie (lib/auth-edge.ts) carrying userId,
+ * agencyId, and role. EVERY server action / API route calls one of the
+ * require* guards below first, and derives the tenant `agencyId` from the
+ * returned session — never from client input.
  * -----------------------------------------------------------------------------
  */
 
-/** Constant-time string comparison to avoid timing attacks on login. */
-function safeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) {
-    // Compare against self to keep timing constant, then fail.
-    timingSafeEqual(bufA, bufA);
-    return false;
-  }
-  return timingSafeEqual(bufA, bufB);
+/** A session guaranteed to belong to an agency (OWNER or STAFF). */
+export interface AgencySession {
+  userId: string;
+  agencyId: string;
+  role: 'OWNER' | 'STAFF';
 }
 
-/** Check submitted credentials against the env-configured admin account. */
-export function checkCredentials(email: string, password: string): boolean {
-  const adminEmail = process.env.ADMIN_EMAIL;
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminEmail || !adminPassword) return false;
-  return safeEqual(email, adminEmail) && safeEqual(password, adminPassword);
-}
-
-/** Create the session cookie after a successful login. */
-export async function createSession(email: string): Promise<void> {
-  const token = await createSessionToken(email);
+/** Create the session cookie after a successful login/signup. */
+export async function createSession(payload: SessionPayload): Promise<void> {
+  const token = await createSessionToken(payload);
   cookies().set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -55,18 +44,39 @@ export function destroySession(): void {
   cookies().delete(SESSION_COOKIE);
 }
 
-/** The logged-in admin's email, or null. */
-export async function getSession(): Promise<string | null> {
+/** The current session payload, or null. */
+export async function getSession(): Promise<SessionPayload | null> {
   const token = cookies().get(SESSION_COOKIE)?.value;
   return verifySessionToken(token);
 }
 
 /**
- * Guard for server components, server actions, and API routes.
- * Redirects to the login page when there is no valid session.
+ * Guard for agency users (OWNER or STAFF). Redirects unauthenticated visitors
+ * to /login and superadmins to /platform. Returns a session whose `agencyId` is
+ * guaranteed non-null — use it to scope every tenant query.
  */
-export async function requireAdmin(): Promise<string> {
-  const email = await getSession();
-  if (!email) redirect('/admin/login');
-  return email;
+export async function requireUser(): Promise<AgencySession> {
+  const session = await getSession();
+  if (!session) redirect('/login');
+  if (session.role === 'SUPERADMIN' || !session.agencyId) redirect('/platform');
+  return {
+    userId: session.userId,
+    agencyId: session.agencyId,
+    role: session.role,
+  };
+}
+
+/** Guard for the agency OWNER only (owner-level actions: billing, team, settings). */
+export async function requireOwner(): Promise<AgencySession> {
+  const session = await requireUser();
+  if (session.role !== 'OWNER') redirect('/dashboard');
+  return session;
+}
+
+/** Guard for platform SUPERADMIN only. */
+export async function requireSuperadmin(): Promise<{ userId: string }> {
+  const session = await getSession();
+  if (!session) redirect('/login');
+  if (session.role !== 'SUPERADMIN') redirect('/dashboard');
+  return { userId: session.userId };
 }

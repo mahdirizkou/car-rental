@@ -6,8 +6,162 @@ there's **no payment gateway** to manage.
 
 Built with **Next.js 14 (App Router)**, **TypeScript**, and **Tailwind CSS**.
 Fully server-rendered for SEO, mobile-first, and ready to deploy on **Vercel**.
-Includes a password-protected **Admin Dashboard** (see below) backed by a
-Prisma + PostgreSQL database (Supabase/Neon).
+Includes a per-agency **Dashboard** (see below) backed by a Prisma + PostgreSQL
+database (Supabase/Neon). **v3 turns this into a multi-tenant SaaS** — see the
+V3 section below.
+
+---
+
+## 🏢 V3: Multi-tenant SaaS (in progress — `v3` branch)
+
+The `v3` branch turns this single-agency app into a multi-tenant SaaS: each
+rental agency gets its own account, fleet, bookings, AI WhatsApp receptionist,
+dashboard, and Stripe subscription. See **[V3_PLAN.md](V3_PLAN.md)** for the full
+architecture and phased plan.
+
+**Phase 1 (data model) — done.** Adds `Agency` / `User` / `Invite` models and an
+`agencyId` on every tenant-owned row (`Car`, `Booking`, `Conversation`, `Lead`).
+The previously-global uniques are now tenant-scoped (`@@unique([agencyId, slug])`,
+`@@unique([agencyId, phone])`). All data access is scoped by `agencyId`; until
+auth (Phase 2) and public slug resolution (Phase 6) land, call sites resolve a
+single **default** agency via `getDefaultAgencyId()` (`lib/tenant.ts`), preserving
+v2 behaviour.
+
+**Upgrading an existing v2 database with data** (fresh/empty databases can skip
+the backfill — just `prisma migrate deploy` + `npm run db:seed`):
+
+```bash
+# 1. Apply the additive migration (adds nullable agencyId columns + new tables)
+npx prisma migrate deploy   # up to and including add_agency_user_tenancy
+# 2. Backfill existing rows onto a "default" agency
+npx tsx prisma/backfill-v3.ts
+# 3. Apply the tightening migration (agencyId NOT NULL + tenant-scoped uniques)
+npx prisma migrate deploy   # tenant_scope_constraints
+```
+
+No new environment variables are required for Phase 1.
+
+**Phase 2 (auth & accounts) — done.** Replaces the single env-var admin with real
+accounts:
+
+- `User` model (bcrypt-hashed passwords) + a session cookie carrying
+  `{ userId, agencyId, role }` (`jose`, as before).
+- **Sign up** at `/signup` (creates the agency + OWNER user + 14-day trial),
+  **log in** at `/login`, **log out**, **forgot/reset password**, and an
+  **invite-teammate** flow (`/dashboard/team` → emailed `/invite/<token>` link).
+  Password-reset and invite emails are logged to the server console in dev (swap
+  `lib/mailer.ts` for a real provider later).
+- Guards `requireUser()` / `requireOwner()` / `requireSuperadmin()`; the
+  middleware protects `/dashboard/**` and redirects to `/login`.
+- The dashboard moved from `/admin` to `/dashboard` (old links 301 to the new
+  path) and every query is scoped to the signed-in user's agency.
+- New env var: `NEXT_PUBLIC_APP_URL` (base URL for email links). `AUTH_SECRET`
+  still signs the session. `ADMIN_EMAIL` / `ADMIN_PASSWORD` are **no longer a
+  login** — they only seed the default agency's owner during the v3 backfill.
+
+Migrating an existing v2 install? After the backfill, set `ADMIN_EMAIL` /
+`ADMIN_PASSWORD` and re-run `npx tsx prisma/backfill-v3.ts` once to turn the old
+admin into the default agency's OWNER; then log in at `/login`. Fresh installs
+just use `/signup`.
+
+**Phase 3 (tenant scoping) — done.** Every filtered read / bulk write on tenant
+data goes through the enforced `tenantDb(agencyId)` helper ([lib/tenant.ts](lib/tenant.ts)),
+which injects `where: { agencyId }` so a call site can't forget the scope
+(`create` is already compile-enforced because `agencyId` is a required column).
+An automated cross-tenant isolation test proves Agency A can never read or write
+Agency B's data:
+
+```bash
+npm run test:isolation
+```
+
+**Phase 4 (Stripe billing) — done.** Subscriptions with server-enforced
+entitlements:
+
+- Plans + limits in one file ([lib/plans.ts](lib/plans.ts)): Trial (14d, full
+  Pro features) → Starter ($29, 5 cars, no receptionist, 1 seat) → Pro ($79, 25
+  cars, receptionist, 3 seats, 1k AI msgs) → Business ($199, unlimited cars,
+  receptionist, 10 seats, 5k AI msgs). Prices are placeholders.
+- `getEntitlements(agency)` ([lib/entitlements.ts](lib/entitlements.ts)) derives
+  access from the agency's billing fields alone (no Stripe call), with a 3-day
+  grace on `past_due`. It gates writes (add car / log booking / invite) and the
+  receptionist server-side; car and seat limits are enforced too.
+- Stripe **Checkout** (subscribe/upgrade) and **Customer Portal** (manage/cancel)
+  via owner-only actions, and a raw-body, signature-verified **webhook**
+  ([/api/stripe/webhook](app/api/stripe/webhook/route.ts)) that syncs
+  `stripeCustomerId` / `stripeSubscriptionId` / `plan` / `subscriptionStatus` /
+  `currentPeriodEnd` onto the Agency.
+- A **Billing page** ([/dashboard/billing](app/dashboard/billing/page.tsx)) shows
+  the current plan, usage vs limits, plan switcher, and portal link.
+- New env: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and
+  `STRIPE_PRICE_STARTER|PRO|BUSINESS`. Without them, agencies stay on the free
+  trial and the plans render read-only.
+
+Local webhook testing:
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
+**Phase 5 (per-tenant WhatsApp) — done.** Each agency connects its own WhatsApp
+Business number instead of one global env config:
+
+- WhatsApp config lives on the Agency (`whatsappPhoneNumberId`, verify token,
+  access token, app secret, `whatsappEnabled`). The access token and app secret
+  are **encrypted at rest** (AES-256-GCM, [lib/crypto.ts](lib/crypto.ts), keyed by
+  `TENANT_SECRET`).
+- The single webhook ([/api/whatsapp/webhook](app/api/whatsapp/webhook/route.ts))
+  routes inbound events by the payload's `phone_number_id` → owning agency,
+  verifies the `X-Hub-Signature-256` HMAC with **that agency's** app secret, then
+  runs the receptionist scoped to that agency's fleet. The GET verify handshake
+  resolves the agency by its verify token.
+- `runReceptionist` / `sendWhatsAppText` take the resolved agency config (no
+  globals). The plan's monthly AI cap and the receptionist entitlement are
+  enforced; over cap / plan excludes it → a canned fallback reply.
+- Owners connect their number at **[/dashboard/whatsapp](app/dashboard/whatsapp/page.tsx)**
+  (paste Meta creds, see the exact webhook URL + verify token, toggle on/off).
+- New env: `TENANT_SECRET` (secret encryption). The global `WHATSAPP_*` env vars
+  are **gone**; `ANTHROPIC_API_KEY` stays a single platform-level key.
+
+**Phase 6 (onboarding + public storefronts) — done.**
+
+- **Onboarding checklist** on the dashboard home guides a new owner through the
+  three setup steps (add first car, connect WhatsApp, choose a plan); each step
+  self-completes from real state and the card disappears when done.
+- Each agency gets a **public storefront** at **`/{locale}/{slug}`** (e.g.
+  `/en/atlas`) with a car detail page at `/{locale}/{slug}/cars/{carSlug}`. The
+  agency is resolved from the slug; the fleet, car pages, and the "Book on
+  WhatsApp" number/leads are all scoped to that agency. Storefronts render their
+  own minimal chrome (the agency's name), not the platform header.
+- The platform marketing site is unchanged: its pages moved into a `(marketing)`
+  route group that keeps the sitewide header/footer, while storefronts sit beside
+  it under the dynamic `[slug]` segment (static marketing routes win, and those
+  names — plus `dashboard`, `login`, etc. — are reserved slugs).
+
+**Phase 7 (superadmin + polish) — done.**
+
+- A `SUPERADMIN`-only console at **[/platform](app/platform/page.tsx)** lists every
+  agency with its plan, subscription status, usage, join date, and an estimated
+  MRR, and can **suspend / un-suspend** an agency. Suspending flips the agency
+  inactive everywhere: writes blocked, receptionist off, and its public storefront
+  returns 404.
+- Create a superadmin (no agency; logs in at `/login` like anyone else, then lands
+  on `/platform`):
+
+```bash
+SUPERADMIN_EMAIL=you@platform.com SUPERADMIN_PASSWORD=... npx tsx prisma/create-superadmin.ts
+```
+
+### Definition of done ✅
+
+A new owner can **sign up** → land on an empty **dashboard** on a 14-day trial →
+follow the **onboarding checklist** to add cars, connect their **own WhatsApp
+number**, and choose a plan → take a **WhatsApp booking** handled by the AI
+receptionist scoped to their fleet → **subscribe via Stripe Checkout**. A second
+agency shares **zero** data (proven by `npm run test:isolation`). Cancelling in
+the Stripe Customer Portal flips the agency's status via the webhook and gates
+writes after the grace period. `npm run build`, `npm run type-check`, and
+`npm run lint` all pass.
 
 ---
 
@@ -16,10 +170,10 @@ Prisma + PostgreSQL database (Supabase/Neon).
 - **WhatsApp booking system** — booking modal with live price estimate, date
   validation, and pre-filled `wa.me` deep links. Floating pulse button on every
   page, plus header/footer quick links.
-- **Admin Dashboard** (`/admin`) — password-protected panel to manage the fleet
-  (full CRUD with image upload), log WhatsApp bookings, track click leads, and
-  view statistics charts. Cars are stored in a database; changes appear on the
-  public site automatically via revalidation.
+- **Agency Dashboard** (`/dashboard`) — per-agency panel to manage the fleet
+  (full CRUD with image upload), log WhatsApp bookings, track click leads, view
+  statistics charts, and invite teammates. Cars are stored in a database; changes
+  appear on the public site automatically via revalidation.
 - **Complete SEO** — SSR/SSG, per-page meta titles & descriptions, canonical
   URLs, Open Graph/Twitter cards, auto `sitemap.xml` + `robots.txt`, JSON-LD
   structured data (AutoRental, Product/Offer, FAQPage, BreadcrumbList, Review,
@@ -51,7 +205,7 @@ npm install
 cp .env.local.example .env.local   # Windows PowerShell: copy .env.local.example .env.local
 
 # 3. Open .env.local and set NEXT_PUBLIC_WHATSAPP_NUMBER, your Postgres
-#    DATABASE_URL + DIRECT_URL, and ADMIN_EMAIL / ADMIN_PASSWORD / AUTH_SECRET
+#    DATABASE_URL + DIRECT_URL, and AUTH_SECRET (accounts are created via /signup)
 
 # 4. Create the database schema and seed it with the example cars
 npm run db:migrate      # applies migrations to your Postgres database
@@ -61,8 +215,9 @@ npm run db:seed         # imports the 8 cars from data/cars.ts
 npm run dev
 ```
 
-Then open **http://localhost:3000** (public site) and
-**http://localhost:3000/admin** (dashboard).
+Then open **http://localhost:3000** (public site) and create an agency account
+at **http://localhost:3000/signup** — it drops you into the dashboard at
+**/dashboard**. (Migrating a v2 database? See the V3 section above.)
 
 Other scripts:
 
@@ -172,10 +327,11 @@ After your site is live:
 
 ---
 
-## 🔐 Admin Dashboard
+## 🔐 Agency Dashboard
 
-A password-protected admin panel at **`/admin`** for managing everything without
-touching code.
+A per-agency dashboard at **`/dashboard`** (v2's `/admin`) for managing everything
+without touching code. Each agency signs in with its own account (see the V3
+section above); every page is scoped to that agency.
 
 ### What it does
 
@@ -225,27 +381,28 @@ Add these to `.env` (or `.env.local`) — they are **server-side only**:
 # Postgres (Supabase/Neon) — see .env.local.example for how to get both URLs
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:6543/postgres?pgbouncer=true&connection_limit=1"
 DIRECT_URL="postgresql://USER:PASSWORD@HOST:5432/postgres"
-ADMIN_EMAIL=admin@example.com       # login email
-ADMIN_PASSWORD=change-me-please     # login password  ← CHANGE THIS
 AUTH_SECRET=long-random-string      # signs the session cookie (openssl rand -base64 32)
+# ADMIN_EMAIL / ADMIN_PASSWORD are NOT a login in v3 — they only seed the default
+# agency's owner during the v3 backfill (see the V3 section above). Leave blank
+# on fresh installs and create the first account via /signup.
 ```
 
-**Default credentials** are whatever you set in `ADMIN_EMAIL` / `ADMIN_PASSWORD`
-(the example file ships with `admin@example.com` / `change-me-please` — change
-them before deploying). Sessions are a signed httpOnly cookie valid for 7 days;
-rotating `AUTH_SECRET` logs everyone out.
+Accounts are real `User` rows (bcrypt-hashed). Sessions are a signed httpOnly
+cookie carrying `{ userId, agencyId, role }`, valid for 7 days; rotating
+`AUTH_SECRET` logs everyone out.
 
 ### Setup / migrations / seed
 
 ```bash
 npm run db:migrate     # create/update the database from prisma/schema.prisma
-npm run db:seed        # import the cars from data/cars.ts
+npm run db:seed        # seed the default agency + cars from data/cars.ts
 npm run db:studio      # (optional) browse the data visually
 ```
 
-Then sign in at **`/admin/login`**. All `/admin/*` routes are guarded by the
-middleware (no locale prefix), and every server action / API route re-checks the
-session with `requireAdmin()`.
+Then create an account at **`/signup`** and sign in at **`/login`**. All
+`/dashboard/*` routes are guarded by the middleware (no locale prefix), and every
+server action / API route re-checks the session with `requireUser()` /
+`requireOwner()` and scopes queries by the session's `agencyId`.
 
 ---
 

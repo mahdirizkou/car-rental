@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getFeaturedCars } from '@/lib/cars';
+import { getDefaultAgencyId } from '@/lib/tenant';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
 import { localizedPath } from '@/i18n';
@@ -10,7 +11,8 @@ import { CarCard } from '@/components/cars/CarCard';
  * data/cars.ts. The first card is priority-loaded for better LCP.
  */
 export async function FeaturedCars({ locale }: { locale: Locale }) {
-  const cars = await getFeaturedCars();
+  // Phase 1: default agency. Phase 6 resolves the agency from the public URL slug.
+  const cars = await getFeaturedCars(await getDefaultAgencyId());
   if (cars.length === 0) return null;
   const t = getDictionary(locale);
 

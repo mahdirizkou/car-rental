@@ -15,9 +15,11 @@ const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 
 export async function POST(request: NextRequest) {
-  // Auth check — this route mutates the filesystem.
-  const email = await getSession();
-  if (!email) {
+  // Auth check — this route mutates the filesystem. Any authenticated user
+  // (agency staff/owner or superadmin) may upload; the resulting URL is only
+  // referenced from a car the caller then saves through a tenant-scoped action.
+  const session = await getSession();
+  if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

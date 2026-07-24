@@ -21,9 +21,99 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+// =============================================================================
+// MULTI-TENANCY (v3)
+// =============================================================================
+// An Agency is the TENANT. Every row of tenant data (Car, Booking, Conversation,
+// Lead) belongs to exactly one Agency via `agencyId`. Users log in and are scoped
+// to their agency by the session. See lib/tenant.ts for the enforced-scope helper
+// and V3_PLAN.md for the isolation rules.
+//
+// NOTE: during the additive first migration `agencyId` is nullable so existing
+// v2 rows can be backfilled to a "default" agency; a follow-up migration makes it
+// required and swaps globally-unique columns (Car.slug, Conversation.phone) for
+// tenant-scoped composite uniques.
+// =============================================================================
+
+model Agency {
+  id          String  @id @default(cuid())
+  slug        String  @unique // public URL segment + tenant key
+  name        String
+  ownerUserId String? // convenience pointer to the OWNER user (not a FK relation)
+
+  // Contact / defaults (was global data/config.ts siteConfig in v2)
+  email           String?
+  phone           String?
+  city            String?
+  country         String?
+  defaultCurrency String  @default("MAD")
+  defaultLocale   String  @default("en")
+
+  // Per-tenant WhatsApp receptionist config (tokens encrypted at rest — §7).
+  whatsappPhoneNumberId String? @unique // routing key from the webhook payload
+  whatsappAccessToken   String? // encrypted (lib/crypto.ts)
+  whatsappAppSecret     String? // encrypted (lib/crypto.ts)
+  whatsappVerifyToken   String? // GET-handshake lookup key
+  whatsappEnabled       Boolean @default(false)
+
+  // Stripe billing (synced by the webhook — §6).
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  plan                 String    @default("trial") // trial|starter|pro|business
+  subscriptionStatus   String    @default("trialing")
+  currentPeriodEnd     DateTime?
+  trialEndsAt          DateTime?
+  suspended            Boolean   @default(false)
+
+  users         User[]
+  invites       Invite[]
+  cars          Car[]
+  bookings      Booking[]
+  conversations Conversation[]
+  leads         Lead[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id             String  @id @default(cuid())
+  email          String  @unique
+  hashedPassword String
+  name           String?
+  role           String  @default("OWNER") // OWNER | STAFF | SUPERADMIN
+  agencyId       String? // null only for SUPERADMIN (platform-level)
+  agency         Agency? @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  resetToken        String?   @unique
+  resetTokenExpires DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([agencyId])
+}
+
+/// A pending teammate invite (owner invites STAFF into their agency).
+model Invite {
+  id         String    @id @default(cuid())
+  email      String
+  agencyId   String
+  agency     Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  role       String    @default("STAFF") // STAFF | OWNER
+  token      String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([agencyId])
+}
+
 model Car {
-  id             String     @id @default(cuid())
-  slug           String     @unique
+  id             String @id @default(cuid())
+  agencyId       String // TENANT scope
+  agency         Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  slug           String // unique PER AGENCY (see @@unique below)
   name           String
   brand          String
   category       String // economy | suv | luxury | van
@@ -36,25 +126,28 @@ model Car {
   seats          Int
   doors          Int
   luggage        Int
-  ac             Boolean    @default(true)
+  ac             Boolean @default(true)
   year           Int
-  featured       Boolean    @default(false)
-  available      Boolean    @default(true)
+  featured       Boolean @default(false)
+  available      Boolean @default(true)
 
   // Trilingual marketing copy
-  descriptionEn  String
-  descriptionFr  String
-  descriptionAr  String
+  descriptionEn String
+  descriptionFr String
+  descriptionAr String
 
   // JSON-encoded string arrays per language, e.g. '["Great range","..."]'
-  highlightsEn   String     @default("[]")
-  highlightsFr   String     @default("[]")
-  highlightsAr   String     @default("[]")
+  highlightsEn String @default("[]")
+  highlightsFr String @default("[]")
+  highlightsAr String @default("[]")
 
-  images         CarImage[]
-  bookings       Booking[]
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  images    CarImage[]
+  bookings  Booking[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([agencyId, slug])
+  @@index([agencyId, available])
 }
 
 model CarImage {
@@ -70,6 +163,8 @@ model CarImage {
 
 model Booking {
   id           String   @id @default(cuid())
+  agencyId     String // TENANT scope
+  agency       Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   carId        String
   car          Car      @relation(fields: [carId], references: [id], onDelete: Cascade)
   customerName String
@@ -83,17 +178,22 @@ model Booking {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  @@index([carId, status])
+  @@index([agencyId, carId, status])
+  @@index([agencyId, status])
 }
 
 /// A WhatsApp conversation with one customer (keyed by phone number).
 model Conversation {
   id           String    @id @default(cuid())
-  phone        String    @unique
+  agencyId     String // TENANT scope
+  agency       Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  phone        String // unique PER AGENCY (see @@unique below)
   customerName String?
   messages     Message[]
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+
+  @@unique([agencyId, phone])
 }
 
 /// One message in a WhatsApp conversation (the AI receptionist transcript).
@@ -112,7 +212,11 @@ model Message {
 /// "Book on WhatsApp" button (before the chat opens).
 model Lead {
   id        String   @id @default(cuid())
+  agencyId  String // TENANT scope
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   carName   String
   location  String // which button: car-card, detail-sidebar, floating, ...
   createdAt DateTime @default(now())
+
+  @@index([agencyId, createdAt])
 }

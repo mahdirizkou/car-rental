@@ -75,6 +75,8 @@ export type BookingInput = z.infer<typeof bookingSchema>;
 export const leadSchema = z.object({
   carName: z.string().min(1).max(120),
   location: z.string().min(1).max(60),
+  // Optional public agency slug — scopes the lead to that agency's storefront.
+  slug: z.string().trim().max(64).optional(),
 });
 
 /** Query params for the public availability check (GET /api/availability). */
@@ -88,6 +90,58 @@ export const availabilityQuerySchema = z
     message: 'End date must be after the start date',
     path: ['endDate'],
   });
+
+/* -------------------------------------------------------------------------- */
+/*                              AUTH & ACCOUNTS (v3)                           */
+/* -------------------------------------------------------------------------- */
+
+const emailField = z.string().trim().toLowerCase().email('Enter a valid email');
+const passwordField = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(200, 'Password is too long');
+
+export const loginSchema = z.object({
+  email: emailField,
+  password: z.string().min(1, 'Password is required'),
+});
+
+export const signupSchema = z.object({
+  agencyName: z.string().trim().min(2, 'Agency name is required'),
+  name: z.string().trim().max(120).optional(),
+  email: emailField,
+  password: passwordField,
+});
+
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(10, 'Invalid reset link'),
+  password: passwordField,
+});
+
+export const inviteSchema = z.object({
+  email: emailField,
+  role: z.enum(['STAFF', 'OWNER']).default('STAFF'),
+});
+
+export const acceptInviteSchema = z.object({
+  token: z.string().min(10, 'Invalid invite link'),
+  name: z.string().trim().max(120).optional(),
+  password: passwordField,
+});
+
+/** Per-agency WhatsApp receptionist config (dashboard settings form). */
+export const whatsappConfigSchema = z.object({
+  phoneNumberId: z.string().trim().max(64).optional().default(''),
+  verifyToken: z.string().trim().max(128).optional().default(''),
+  // Secrets: blank means "leave the stored value unchanged".
+  accessToken: z.string().trim().optional().default(''),
+  appSecret: z.string().trim().optional().default(''),
+  enabled: z.coerce.boolean().default(false),
+});
 
 /** Flatten zod issues into { fieldPath: message } for form display. */
 export function zodErrors(error: z.ZodError): Record<string, string> {
