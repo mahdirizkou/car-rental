@@ -7,7 +7,7 @@ import { buildMetadata } from '@/lib/seo';
 import { genericInquiryMessage } from '@/lib/whatsapp';
 import { ContactForm } from '@/components/contact/ContactForm';
 import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/layout/PageHero';
 import { PhoneIcon, MailIcon, MapPinIcon, ClockIcon } from '@/components/ui/icons';
 
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
@@ -29,22 +29,17 @@ export default function ContactPage({ params }: { params: { locale: Locale } }) 
 
   return (
     <>
-      <Breadcrumbs
-        items={[
+      <PageHero
+        crumbs={[
           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
           { name: dict.breadcrumb.contact },
         ]}
+        title={format(t.title, { brand: siteConfig.brand })}
+        subtitle={t.subtitle}
       />
 
-      <section className="container-page pb-16">
-        <header className="max-w-2xl">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            {format(t.title, { brand: siteConfig.brand })}
-          </h1>
-          <p className="mt-3 text-slate-500">{t.subtitle}</p>
-        </header>
-
-        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-2">
+      <section className="container-page py-14 sm:py-16">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
           {/* Left: contact details + map */}
           <div>
             <ul className="space-y-4">

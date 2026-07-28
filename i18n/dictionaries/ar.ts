@@ -69,6 +69,25 @@ export const ar: Dictionary = {
     bullet1: 'تأمين شامل مضمَّن',
     bullet2: 'إلغاء مجاني',
     bullet3: 'دعم على مدار الساعة',
+    exploreFleet: 'استكشف الأسطول',
+    scroll: 'مرّر',
+    statFleetLabel: 'الأسطول',
+    statFleetValue: '{count} سيارة',
+    statFromLabel: 'ابتداءً من',
+    statDeliveryLabel: 'التوصيل',
+    statDeliveryValue: 'المطار والفندق',
+    quickBookTitle: 'ابدأ حجزك',
+    quickBookNote: 'تكمل الحجز عبر محادثة واتساب — بلا حساب ولا دفع إلكتروني.',
+  },
+  showcase: {
+    eyebrow: 'الأسطول',
+    heading: 'اختر السيارة التي تريد قيادتها',
+    subtitle:
+      'كل سيارة حديثة ومؤمَّنة بالكامل وجاهزة اليوم. اختر سيارة لمشاهدتها بالحجم الكامل.',
+    selectAria: 'اختر سيارة لعرضها',
+    previous: 'السيارة السابقة',
+    next: 'السيارة التالية',
+    viewAll: 'عرض الأسطول كاملاً',
   },
   quickBook: {
     ariaLabel: 'بحث الحجز السريع',
@@ -85,6 +104,8 @@ export const ar: Dictionary = {
     subtitle: 'أكثر سياراتنا رواجًا، جاهزة للحجز عبر واتساب.',
   },
   why: {
+    eyebrow: 'لماذا {brand}',
+    closing: 'خمس دقائق من الرسالة إلى المفاتيح.',
     heading: 'لماذا تستأجر مع {brand}؟',
     subtitle:
       'نجعل تأجير السيارات في {city} بسيطًا وشفافًا وسريعًا — كما ينبغي أن يكون.',
@@ -112,6 +133,7 @@ export const ar: Dictionary = {
     noFeesDesc: 'السعر الذي تراه هو السعر الذي تدفعه.',
   },
   testimonials: {
+    eyebrow: 'بكلماتهم',
     heading: 'ماذا يقول عملاؤنا',
     reviews: 'تقييمات',
     rented: 'استأجر',
@@ -120,17 +142,23 @@ export const ar: Dictionary = {
     review: 'تقييم',
   },
   faqSection: {
+    eyebrow: 'من المفيد معرفته',
     heading: 'الأسئلة الشائعة',
     subtitle: 'كل ما تحتاج معرفته قبل الحجز.',
     still: 'ما زالت لديك أسئلة؟',
     seeAll: 'عرض كل الأسئلة',
   },
   finalCta: {
+    eyebrow: 'ابدأ من هنا',
+    statement: 'رحلتك القادمة تبدأ من هنا.',
+    note: 'ستكمل الحجز في محادثة واتساب مع فريقنا.',
     heading: 'مستعد للانطلاق؟',
     subtitle:
       'راسِلنا عبر واتساب وسنجهّز سيارتك — في المطار أو فندقك أو أي مكان في {city}.',
   },
   footer: {
+    statement: 'رحلتك القادمة تبدأ من هنا.',
+    backToTop: 'العودة إلى الأعلى',
     company: 'الشركة',
     browseCars: 'تصفّح السيارات',
     getInTouch: 'تواصل معنا',
@@ -210,6 +238,9 @@ export const ar: Dictionary = {
     datesAvailable: 'متوفّرة لتواريخك ✓',
     datesUnavailable: 'عذرًا — هذه السيارة محجوزة بالفعل في تلك التواريخ.',
     nextAvailable: 'أقرب توفّر ابتداءً من {date}.',
+    intro: 'خطوتان: أرسل بياناتك، ثم أكمل الحجز في واتساب.',
+    whatsappNote: 'بلا حساب ولا دفع إلكتروني — تؤكد الحجز مباشرة في المحادثة.',
+    yourCar: 'سيارتك',
   },
   contact: {
     title: 'تواصل مع {brand}',

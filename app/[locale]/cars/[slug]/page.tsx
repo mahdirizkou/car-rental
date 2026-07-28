@@ -120,10 +120,10 @@ export default async function CarDetailPage({
             <CarGallery images={car.images} carName={car.name} locale={locale} />
 
             <div className="mt-8">
-              <span className="inline-flex rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">
+              <span className="inline-flex rounded-full bg-slate-100 px-3.5 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-600">
                 {dict.categories[car.category]} · {car.brand}
               </span>
-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+              <h1 className="display-lg mt-4 text-slate-900">
                 {format(t.title, { name: car.name, city: siteConfig.city })}
               </h1>
               <p className="mt-3 leading-relaxed text-slate-600">{pick(car.description, locale)}</p>
@@ -199,16 +199,16 @@ export default async function CarDetailPage({
 
           {/* RIGHT: sticky booking sidebar (desktop) */}
           <aside className="hidden lg:block">
-            <div className="sticky top-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="sticky top-24 space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_24px_60px_-40px_rgba(8,12,20,0.5)]">
               <div>
                 <p className="text-sm text-slate-500">{dict.common.from}</p>
-                <p className="text-3xl font-extrabold text-primary-600">
+                <p className="font-display text-3xl font-bold text-slate-900">
                   {formatPrice(car.pricePerDay, siteConfig.currency)}
                   <span className="text-base font-medium text-slate-400"> {dict.common.perDayShort}</span>
                 </p>
               </div>
 
-              <div className="rounded-xl bg-slate-50 p-4">
+              <div className="rounded-2xl bg-bone-50 p-4">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t.tieredHeading}</p>
                 <ul className="space-y-1.5 text-sm">
                   {tiers.map((tier) => (

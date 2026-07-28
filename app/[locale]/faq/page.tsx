@@ -6,7 +6,7 @@ import { format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { faqs } from '@/data/faq';
 import { Accordion } from '@/components/ui/Accordion';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/layout/PageHero';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { faqSchema } from '@/lib/jsonld';
 import { FinalCta } from '@/components/home/FinalCta';
@@ -32,20 +32,18 @@ export default function FaqPage({ params }: { params: { locale: Locale } }) {
     <>
       <JsonLd data={faqSchema(faqs, locale)} />
 
-      <Breadcrumbs
-        items={[
+      <PageHero
+        crumbs={[
           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
           { name: dict.breadcrumb.faq },
         ]}
+        eyebrow={dict.faqSection.eyebrow}
+        title={t.title}
+        subtitle={t.subtitle}
       />
 
-      <section className="container-page pb-8">
-        <header className="mx-auto max-w-2xl text-center">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{t.title}</h1>
-          <p className="mt-3 text-slate-500">{t.subtitle}</p>
-        </header>
-
-        <div className="mx-auto mt-10 max-w-3xl">
+      <section className="container-page py-14 sm:py-16">
+        <div className="mx-auto max-w-3xl">
           <Accordion items={faqs} locale={locale} />
         </div>
       </section>

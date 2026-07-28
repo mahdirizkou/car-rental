@@ -61,7 +61,7 @@ export function LanguageSwitcher({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
-        className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+        className="lang-trigger flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
       >
         <GlobeIcon className="h-4 w-4" />
         <span>{localeShort[locale]}</span>

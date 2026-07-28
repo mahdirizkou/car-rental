@@ -1,0 +1,4240 @@
+From 5f60cd0803f5dd20acbb27e00a3615ef244d4369 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 28 Jul 2026 00:35:43 +0000
+Subject: [PATCH] Restage the site as a cinematic automotive experience
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Rework the presentation layer into a premium automotive brand experience
+while leaving the routes, car data, booking logic and WhatsApp flow intact.
+
+Design system
+- Deep `ink` darks for immersive sections, warm `bone` neutrals for editorial
+  ones, blue kept as the single accent, WhatsApp green reserved for booking.
+- Sora as the display face alongside Inter; oversized editorial headings,
+  hairline rules, pill CTAs, animated link underlines.
+
+Motion (no new dependencies — CSS + IntersectionObserver only)
+- Reveal: scroll reveals (fade/rise/scale/mask/side) with stagger delays.
+- ParallaxStage: publishes pointer/scroll progress as CSS variables that
+  drive layered depth; never re-renders React on scroll.
+- Magnetic: subtle pull on primary CTAs, desktop pointers only.
+- CinematicIntro: ~900ms brand curtain, once per session, never blocking.
+- All of it respects prefers-reduced-motion, plus a <noscript> fallback so
+  revealed content is never invisible without JS.
+
+Sections
+- Hero: full-viewport stage, slow push-in, word-by-word headline, live fleet
+  metadata, scroll indicator, quick-book seated on the dark floor.
+- Fleet: configurator-style showcase (hover/tap to swap the featured car)
+  replacing the uniform card grid; cards restyled with slow image push-in.
+- Why us: numbered 01–04 editorial sequence; testimonials as a pull quote;
+  final CTA and footer as the closing frames.
+- Header: transparent over the hero, blurred bar once past it, full-screen
+  mobile menu; shared PageHero gives every inner route the same arrival.
+- Booking modal: car-led header, live estimate, sticky WhatsApp action bar,
+  focus trap; behaviour and message payload unchanged.
+
+Fixes found while building
+- Mask reveals never fired: a clip-path'd element reports an empty
+  intersection rect, so the clip now lives on an inner wrapper.
+- Mobile menu collapsed to zero height: the header's backdrop-filter created
+  a containing block for the fixed panel, which now renders as a sibling.
+- Booking modal was trapped inside the card: the card's hover transform
+  became its containing block, so the dialog now renders in a portal.
+
+Also raises small-text contrast on dark surfaces and keeps metadata, JSON-LD,
+alt text and heading structure unchanged.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013GNBe3TKM2VbgiWgHfdmDG
+---
+ README.md                               |  33 +-
+ app/[locale]/about/page.tsx             |  26 +-
+ app/[locale]/blog/page.tsx              |  17 +-
+ app/[locale]/cars/[slug]/page.tsx       |  10 +-
+ app/[locale]/cars/page.tsx              |  20 +-
+ app/[locale]/contact/page.tsx           |  19 +-
+ app/[locale]/faq/page.tsx               |  18 +-
+ app/[locale]/layout.tsx                 |  30 +-
+ app/[locale]/services/page.tsx          |  17 +-
+ app/globals.css                         | 325 +++++++++++++++++-
+ components/booking/BookingModal.tsx     | 426 ++++++++++++++----------
+ components/booking/FloatingWhatsApp.tsx |  24 +-
+ components/booking/StickyBookBar.tsx    |  11 +-
+ components/cars/CarCard.tsx             |  53 +--
+ components/cars/CarGallery.tsx          |  21 +-
+ components/cars/FleetBrowser.tsx        |  30 +-
+ components/home/FaqSection.tsx          |  44 ++-
+ components/home/FeaturedCars.tsx        |  48 +--
+ components/home/FinalCta.tsx            |  72 +++-
+ components/home/FleetShowcase.tsx       | 201 +++++++++++
+ components/home/Hero.tsx                | 188 +++++++++--
+ components/home/QuickBook.tsx           |  22 +-
+ components/home/Testimonials.tsx        | 154 ++++++---
+ components/home/WhyChooseUs.tsx         |  76 +++--
+ components/i18n/LanguageSwitcher.tsx    |   2 +-
+ components/layout/Footer.tsx            | 164 ++++++---
+ components/layout/Header.tsx            | 272 ++++++++++-----
+ components/layout/PageHero.tsx          |  75 +++++
+ components/motion/CinematicIntro.tsx    |  55 +++
+ components/motion/Magnetic.tsx          |  56 ++++
+ components/motion/ParallaxStage.tsx     |  84 +++++
+ components/motion/Reveal.tsx            |  95 ++++++
+ components/ui/Accordion.tsx             |  10 +-
+ components/ui/Breadcrumbs.tsx           |  31 +-
+ components/ui/TrustBadges.tsx           |   8 +-
+ i18n/dictionaries/ar.ts                 |  31 ++
+ i18n/dictionaries/en.ts                 |  31 ++
+ i18n/dictionaries/fr.ts                 |  34 ++
+ tailwind.config.ts                      |  54 ++-
+ 39 files changed, 2255 insertions(+), 632 deletions(-)
+ create mode 100644 components/home/FleetShowcase.tsx
+ create mode 100644 components/layout/PageHero.tsx
+ create mode 100644 components/motion/CinematicIntro.tsx
+ create mode 100644 components/motion/Magnetic.tsx
+ create mode 100644 components/motion/ParallaxStage.tsx
+ create mode 100644 components/motion/Reveal.tsx
+
+diff --git a/README.md b/README.md
+index 5480045..b1079c0 100644
+--- a/README.md
++++ b/README.md
+@@ -365,9 +365,10 @@ components/
+   booking/               # WhatsApp buttons, booking modal, sticky bar
+   cars/                  # Car card, gallery, filterable fleet browser, skeletons
+   contact/               # WhatsApp contact form
+-  home/                  # Hero, quick-book, featured, testimonials, FAQ, CTA
++  home/                  # Hero, quick-book, fleet showcase, testimonials, FAQ, CTA
+   i18n/                  # Language switcher
+-  layout/                # Header, Footer
++  layout/                # Header, Footer, PageHero (shared cinematic page header)
++  motion/                # ⭐ Reveal, ParallaxStage, Magnetic, CinematicIntro
+   seo/                   # JSON-LD injector
+   ui/                    # Icons, breadcrumbs, trust badges, accordion
+ data/                    # ⭐ EDIT THESE: config, cars, reviews, faq, services, blog
+@@ -377,12 +378,38 @@ types/                   # Shared TypeScript types
+ 
+ ---
+ 
++## 🎬 Motion & design system
++
++The site is styled as a cinematic automotive brand: deep `ink` darks for the
++immersive sections, warm `bone` neutrals for the editorial ones, blue as the
++single accent, and WhatsApp green reserved exclusively for booking CTAs
++(`tailwind.config.ts`). Headlines use a display face (Sora), body copy Inter.
++
++All motion is hand-rolled — **no animation library** — and only ever animates
++`opacity` / `transform` / `clip-path`, so nothing causes layout shift:
++
++| Component | What it does |
++| --- | --- |
++| `components/motion/Reveal.tsx` | Scroll reveals (fade / rise / scale / mask / side) via one IntersectionObserver per block. Accepts `delay` for staggering. |
++| `components/motion/ParallaxStage.tsx` | Publishes `--mx`/`--my` (pointer) and `--sy` (scroll progress) as CSS variables; `.parallax-back/mid/front` in `globals.css` turn them into depth. |
++| `components/motion/Magnetic.tsx` | Subtle magnetic pull on primary CTAs. Desktop pointers only. |
++| `components/motion/CinematicIntro.tsx` | ~900 ms brand curtain, once per browser session. Never blocks the page. |
++
++Everything respects `prefers-reduced-motion`: reveals resolve instantly, the
++intro is skipped, and parallax listeners are never attached.
++
++To tone the motion down globally, raise the `duration` defaults in `Reveal`
++or drop a `<Reveal>` wrapper — the content inside is always plain HTML.
++
++---
++
+ ## 🛠️ Tech stack
+ 
+ - **Next.js 14** (App Router, Server Components, SSG)
+ - **TypeScript**
+ - **Tailwind CSS**
+-- No database, no backend — WhatsApp handles bookings.
++- **CSS + IntersectionObserver** for all animation (no motion library)
++- **Prisma + PostgreSQL** for the fleet/bookings, WhatsApp for the conversation.
+ 
+ ---
+ 
+diff --git a/app/[locale]/about/page.tsx b/app/[locale]/about/page.tsx
+index d29d174..c386df9 100644
+--- a/app/[locale]/about/page.tsx
++++ b/app/[locale]/about/page.tsx
+@@ -7,7 +7,7 @@ import { format, localizedPath } from '@/i18n';
+ import { buildMetadata } from '@/lib/seo';
+ import { averageRating, reviewCount, hasReviews } from '@/data/reviews';
+ import { getAllCars } from '@/lib/cars';
+-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
++import { PageHero } from '@/components/layout/PageHero';
+ import { TrustBadges } from '@/components/ui/TrustBadges';
+ import { FinalCta } from '@/components/home/FinalCta';
+ 
+@@ -38,18 +38,18 @@ export default async function AboutPage({ params }: { params: { locale: Locale }
+ 
+   return (
+     <>
+-      <Breadcrumbs
+-        items={[
++      <PageHero
++        crumbs={[
+           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+           { name: dict.breadcrumb.about },
+         ]}
++        title={format(t.title, vars)}
+       />
+ 
+-      <section className="container-page pb-8">
++      <section className="container-page py-14 sm:py-16">
+         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
+           <div>
+-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{format(t.title, vars)}</h1>
+-            <div className="mt-5 space-y-4 leading-relaxed text-slate-600">
++            <div className="space-y-4 leading-relaxed text-slate-600">
+               <p>{format(t.p1, vars)}</p>
+               <p>{format(t.p2, vars)}</p>
+               <p>{format(t.p3, vars)}</p>
+@@ -68,14 +68,18 @@ export default async function AboutPage({ params }: { params: { locale: Locale }
+         </div>
+ 
+         {/* Stats */}
+-        <div className="mt-14 grid grid-cols-2 gap-4 sm:grid-cols-4">
++        <dl className="mt-16 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-4">
+           {stats.map((s) => (
+-            <div key={s.label} className="rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-sm">
+-              <p className="text-3xl font-extrabold text-primary-600">{s.value}</p>
+-              <p className="mt-1 text-sm text-slate-500">{s.label}</p>
++            <div key={s.label} className="bg-white p-6">
++              <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-400">
++                {s.label}
++              </dt>
++              <dd className="mt-2 font-display text-3xl font-bold tabular-nums text-slate-900">
++                {s.value}
++              </dd>
+             </div>
+           ))}
+-        </div>
++        </dl>
+ 
+         {/* Values / trust */}
+         <div className="mt-14">
+diff --git a/app/[locale]/blog/page.tsx b/app/[locale]/blog/page.tsx
+index 82d2ea1..a839041 100644
+--- a/app/[locale]/blog/page.tsx
++++ b/app/[locale]/blog/page.tsx
+@@ -7,7 +7,7 @@ import { getDictionary } from '@/i18n/getDictionary';
+ import { pick, format, localizedPath } from '@/i18n';
+ import { buildMetadata } from '@/lib/seo';
+ import { getAllPosts } from '@/data/blog';
+-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
++import { PageHero } from '@/components/layout/PageHero';
+ 
+ const dateLocale: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', ar: 'ar-MA' };
+ 
+@@ -37,20 +37,17 @@ export default function BlogPage({ params }: { params: { locale: Locale } }) {
+ 
+   return (
+     <>
+-      <Breadcrumbs
+-        items={[
++      <PageHero
++        crumbs={[
+           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+           { name: dict.breadcrumb.blog },
+         ]}
++        title={dict.blog.title}
++        subtitle={format(dict.blog.subtitle, { country: siteConfig.country })}
+       />
+ 
+-      <section className="container-page pb-16">
+-        <header className="max-w-2xl">
+-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{dict.blog.title}</h1>
+-          <p className="mt-3 text-slate-500">{format(dict.blog.subtitle, { country: siteConfig.country })}</p>
+-        </header>
+-
+-        <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
++      <section className="container-page py-14 sm:py-16">
++        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+           {posts.map((post, i) => {
+             const url = localizedPath(locale, `/blog/${post.slug}`);
+             return (
+diff --git a/app/[locale]/cars/[slug]/page.tsx b/app/[locale]/cars/[slug]/page.tsx
+index 2b301a1..6bb6ad0 100644
+--- a/app/[locale]/cars/[slug]/page.tsx
++++ b/app/[locale]/cars/[slug]/page.tsx
+@@ -120,10 +120,10 @@ export default async function CarDetailPage({
+             <CarGallery images={car.images} carName={car.name} locale={locale} />
+ 
+             <div className="mt-8">
+-              <span className="inline-flex rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">
++              <span className="inline-flex rounded-full bg-slate-100 px-3.5 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                 {dict.categories[car.category]} · {car.brand}
+               </span>
+-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
++              <h1 className="display-lg mt-4 text-slate-900">
+                 {format(t.title, { name: car.name, city: siteConfig.city })}
+               </h1>
+               <p className="mt-3 leading-relaxed text-slate-600">{pick(car.description, locale)}</p>
+@@ -199,16 +199,16 @@ export default async function CarDetailPage({
+ 
+           {/* RIGHT: sticky booking sidebar (desktop) */}
+           <aside className="hidden lg:block">
+-            <div className="sticky top-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
++            <div className="sticky top-24 space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_24px_60px_-40px_rgba(8,12,20,0.5)]">
+               <div>
+                 <p className="text-sm text-slate-500">{dict.common.from}</p>
+-                <p className="text-3xl font-extrabold text-primary-600">
++                <p className="font-display text-3xl font-bold text-slate-900">
+                   {formatPrice(car.pricePerDay, siteConfig.currency)}
+                   <span className="text-base font-medium text-slate-400"> {dict.common.perDayShort}</span>
+                 </p>
+               </div>
+ 
+-              <div className="rounded-xl bg-slate-50 p-4">
++              <div className="rounded-2xl bg-bone-50 p-4">
+                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t.tieredHeading}</p>
+                 <ul className="space-y-1.5 text-sm">
+                   {tiers.map((tier) => (
+diff --git a/app/[locale]/cars/page.tsx b/app/[locale]/cars/page.tsx
+index d533d14..5eea661 100644
+--- a/app/[locale]/cars/page.tsx
++++ b/app/[locale]/cars/page.tsx
+@@ -8,7 +8,7 @@ import { buildMetadata } from '@/lib/seo';
+ import { getAllCars } from '@/lib/cars';
+ import { FleetBrowser } from '@/components/cars/FleetBrowser';
+ import { SkeletonGrid } from '@/components/cars/SkeletonCard';
+-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
++import { PageHero } from '@/components/layout/PageHero';
+ 
+ export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+   const locale = (isLocale(params.locale) ? params.locale : 'en') as Locale;
+@@ -32,23 +32,17 @@ export default async function CarsPage({ params }: { params: { locale: Locale }
+ 
+   return (
+     <>
+-      <Breadcrumbs
+-        items={[
++      <PageHero
++        crumbs={[
+           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+           { name: dict.breadcrumb.fleet },
+         ]}
++        eyebrow={dict.showcase.eyebrow}
++        title={format(dict.fleet.title, { city: siteConfig.city })}
++        subtitle={format(dict.fleet.subtitle, { count: cars.length })}
+       />
+ 
+-      <section className="container-page pb-16">
+-        <header className="mb-8 max-w-2xl">
+-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+-            {format(dict.fleet.title, { city: siteConfig.city })}
+-          </h1>
+-          <p className="mt-3 text-slate-500">
+-            {format(dict.fleet.subtitle, { count: cars.length })}
+-          </p>
+-        </header>
+-
++      <section className="container-page py-14 sm:py-16">
+         <Suspense fallback={<SkeletonGrid count={6} />}>
+           <FleetBrowser cars={cars} locale={locale} />
+         </Suspense>
+diff --git a/app/[locale]/contact/page.tsx b/app/[locale]/contact/page.tsx
+index 983ebb6..3e8331f 100644
+--- a/app/[locale]/contact/page.tsx
++++ b/app/[locale]/contact/page.tsx
+@@ -7,7 +7,7 @@ import { buildMetadata } from '@/lib/seo';
+ import { genericInquiryMessage } from '@/lib/whatsapp';
+ import { ContactForm } from '@/components/contact/ContactForm';
+ import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
+-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
++import { PageHero } from '@/components/layout/PageHero';
+ import { PhoneIcon, MailIcon, MapPinIcon, ClockIcon } from '@/components/ui/icons';
+ 
+ export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+@@ -29,22 +29,17 @@ export default function ContactPage({ params }: { params: { locale: Locale } })
+ 
+   return (
+     <>
+-      <Breadcrumbs
+-        items={[
++      <PageHero
++        crumbs={[
+           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+           { name: dict.breadcrumb.contact },
+         ]}
++        title={format(t.title, { brand: siteConfig.brand })}
++        subtitle={t.subtitle}
+       />
+ 
+-      <section className="container-page pb-16">
+-        <header className="max-w-2xl">
+-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+-            {format(t.title, { brand: siteConfig.brand })}
+-          </h1>
+-          <p className="mt-3 text-slate-500">{t.subtitle}</p>
+-        </header>
+-
+-        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-2">
++      <section className="container-page py-14 sm:py-16">
++        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
+           {/* Left: contact details + map */}
+           <div>
+             <ul className="space-y-4">
+diff --git a/app/[locale]/faq/page.tsx b/app/[locale]/faq/page.tsx
+index db4dff1..ad651e2 100644
+--- a/app/[locale]/faq/page.tsx
++++ b/app/[locale]/faq/page.tsx
+@@ -6,7 +6,7 @@ import { format, localizedPath } from '@/i18n';
+ import { buildMetadata } from '@/lib/seo';
+ import { faqs } from '@/data/faq';
+ import { Accordion } from '@/components/ui/Accordion';
+-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
++import { PageHero } from '@/components/layout/PageHero';
+ import { JsonLd } from '@/components/seo/JsonLd';
+ import { faqSchema } from '@/lib/jsonld';
+ import { FinalCta } from '@/components/home/FinalCta';
+@@ -32,20 +32,18 @@ export default function FaqPage({ params }: { params: { locale: Locale } }) {
+     <>
+       <JsonLd data={faqSchema(faqs, locale)} />
+ 
+-      <Breadcrumbs
+-        items={[
++      <PageHero
++        crumbs={[
+           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+           { name: dict.breadcrumb.faq },
+         ]}
++        eyebrow={dict.faqSection.eyebrow}
++        title={t.title}
++        subtitle={t.subtitle}
+       />
+ 
+-      <section className="container-page pb-8">
+-        <header className="mx-auto max-w-2xl text-center">
+-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{t.title}</h1>
+-          <p className="mt-3 text-slate-500">{t.subtitle}</p>
+-        </header>
+-
+-        <div className="mx-auto mt-10 max-w-3xl">
++      <section className="container-page py-14 sm:py-16">
++        <div className="mx-auto max-w-3xl">
+           <Accordion items={faqs} locale={locale} />
+         </div>
+       </section>
+diff --git a/app/[locale]/layout.tsx b/app/[locale]/layout.tsx
+index 28c2e08..168f7a7 100644
+--- a/app/[locale]/layout.tsx
++++ b/app/[locale]/layout.tsx
+@@ -1,5 +1,5 @@
+ import type { Metadata, Viewport } from 'next';
+-import { Inter } from 'next/font/google';
++import { Inter, Sora } from 'next/font/google';
+ import { notFound } from 'next/navigation';
+ import '../globals.css';
+ import { siteConfig } from '@/data/config';
+@@ -15,12 +15,25 @@ import { pick } from '@/i18n';
+ import { Header } from '@/components/layout/Header';
+ import { Footer } from '@/components/layout/Footer';
+ import { FloatingWhatsApp } from '@/components/booking/FloatingWhatsApp';
++import { CinematicIntro } from '@/components/motion/CinematicIntro';
+ import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
+ import { JsonLd } from '@/components/seo/JsonLd';
+ import { localBusinessSchema } from '@/lib/jsonld';
+ 
+ const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+ 
++/**
++ * Display face for headlines, the logo, and prices — a tight modern grotesk
++ * that gives the site its automotive-brand voice. Only three weights are
++ * loaded, so the typographic hierarchy stays disciplined and the payload small.
++ */
++const display = Sora({
++  subsets: ['latin'],
++  display: 'swap',
++  weight: ['500', '600', '700'],
++  variable: '--font-display',
++});
++
+ /** Pre-render one copy of the site per language. */
+ export function generateStaticParams() {
+   return locales.map((locale) => ({ locale }));
+@@ -47,7 +60,7 @@ export function generateMetadata({
+ }
+ 
+ export const viewport: Viewport = {
+-  themeColor: '#2563eb',
++  themeColor: '#0a0c0f',
+   width: 'device-width',
+   initialScale: 1,
+ };
+@@ -67,9 +80,18 @@ export default function LocaleLayout({
+     <html
+       lang={localeHtmlLang[locale]}
+       dir={localeDirection[locale]}
+-      className={inter.variable}
++      className={`${inter.variable} ${display.variable}`}
+     >
+-      <body className="flex min-h-screen flex-col font-sans">
++      <body className="flex min-h-screen flex-col bg-white font-sans">
++        {/* Scroll reveals start hidden and are shown by JS. Without scripting
++            (or in a text-only client) they must never stay invisible. */}
++        <noscript>
++          <style>{`[data-reveal]{opacity:1!important;transform:none!important}.reveal-mask-inner{clip-path:none!important;transform:none!important}`}</style>
++        </noscript>
++
++        {/* ~900ms brand curtain — decorative, once per session, reduced-motion safe */}
++        <CinematicIntro brand={siteConfig.brand} />
++
+         {/* Sitewide LocalBusiness / AutoRental structured data */}
+         <JsonLd data={localBusinessSchema(locale)} />
+ 
+diff --git a/app/[locale]/services/page.tsx b/app/[locale]/services/page.tsx
+index 5a63f89..649b64f 100644
+--- a/app/[locale]/services/page.tsx
++++ b/app/[locale]/services/page.tsx
+@@ -6,7 +6,7 @@ import { pick, pickList, format, localizedPath } from '@/i18n';
+ import { buildMetadata } from '@/lib/seo';
+ import { services } from '@/data/services';
+ import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
+-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
++import { PageHero } from '@/components/layout/PageHero';
+ import { CheckIcon } from '@/components/ui/icons';
+ import { FinalCta } from '@/components/home/FinalCta';
+ 
+@@ -29,20 +29,17 @@ export default function ServicesPage({ params }: { params: { locale: Locale } })
+ 
+   return (
+     <>
+-      <Breadcrumbs
+-        items={[
++      <PageHero
++        crumbs={[
+           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+           { name: dict.breadcrumb.services },
+         ]}
++        title={t.title}
++        subtitle={format(t.subtitle, { city: siteConfig.city })}
+       />
+ 
+-      <section className="container-page pb-8">
+-        <header className="max-w-2xl">
+-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{t.title}</h1>
+-          <p className="mt-3 text-slate-500">{format(t.subtitle, { city: siteConfig.city })}</p>
+-        </header>
+-
+-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
++      <section className="container-page py-14 sm:py-16">
++        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+           {services.map((service) => {
+             const title = pick(service.title, locale);
+             return (
+diff --git a/app/globals.css b/app/globals.css
+index 736da3e..499b89f 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -7,6 +7,11 @@
+    --------------------------------------------------------------------------- */
+ :root {
+   --header-height: 4.5rem;
++  /* Cinematic tokens (mirrored in tailwind.config.ts) */
++  --ink: #0a0c0f;
++  --ink-deep: #050607;
++  --hairline: rgba(255, 255, 255, 0.12);
++  --ease-cinematic: cubic-bezier(0.16, 1, 0.3, 1);
+ }
+ 
+ html {
+@@ -15,6 +20,8 @@ html {
+ 
+ body {
+   @apply bg-white text-slate-800 antialiased;
++  /* Parallax/translate effects must never create a horizontal scrollbar. */
++  overflow-x: hidden;
+ }
+ 
+ /* Respect users who prefer reduced motion (accessibility). */
+@@ -27,6 +34,14 @@ body {
+     transition-duration: 0.001ms !important;
+     scroll-behavior: auto !important;
+   }
++
++  /* Scroll reveals must never leave content invisible. */
++  [data-reveal],
++  .reveal-mask-inner {
++    opacity: 1 !important;
++    transform: none !important;
++    clip-path: none !important;
++  }
+ }
+ 
+ /* Visible focus ring for keyboard users (accessibility). */
+@@ -34,6 +49,28 @@ body {
+   @apply outline-none ring-2 ring-primary-500 ring-offset-2;
+ }
+ 
++/* Car detail pages have a sticky booking bar on mobile — lift the floating
++   WhatsApp button above it so it never covers the primary CTA. */
++body:has(#sticky-book-bar) .floating-wa {
++  bottom: 6.25rem;
++}
++
++@media (min-width: 1024px) {
++  body:has(#sticky-book-bar) .floating-wa {
++    bottom: 1.25rem;
++  }
++}
++
++/* The language switcher trigger inherits the surface it sits on. */
++.on-dark .lang-trigger {
++  @apply text-white/80 hover:bg-white/10 hover:text-white;
++}
++
++/* On dark sections the ring needs a dark offset to stay visible. */
++.on-dark :where(a, button, input, select, textarea):focus-visible {
++  @apply ring-white ring-offset-ink-900;
++}
++
+ /* ---------------------------------------------------------------------------
+    REUSABLE COMPONENT CLASSES
+    --------------------------------------------------------------------------- */
+@@ -42,37 +79,309 @@ body {
+     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+   }
+ 
++  /* Wider editorial container for full-bleed cinematic sections. */
++  .container-wide {
++    @apply mx-auto w-full max-w-[110rem] px-4 sm:px-6 lg:px-10;
++  }
++
+   .btn {
+-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
++    @apply relative inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold tracking-wide transition-all duration-300 ease-cinematic focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+   }
+ 
+   .btn-primary {
+-    @apply btn bg-primary-600 text-white hover:bg-primary-700 focus-visible:ring-primary-500;
++    @apply btn bg-primary-600 text-white hover:bg-primary-700 hover:shadow-[0_12px_30px_-12px_rgba(37,99,235,0.8)] focus-visible:ring-primary-500;
+   }
+ 
+   .btn-whatsapp {
+-    @apply btn bg-whatsapp-light text-white hover:bg-whatsapp focus-visible:ring-whatsapp-light;
++    @apply btn bg-whatsapp-light text-white hover:bg-[#1eb85a] hover:shadow-[0_14px_34px_-14px_rgba(37,211,102,0.9)] focus-visible:ring-whatsapp-light;
+   }
+ 
+   .btn-outline {
+-    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-primary-500;
++    @apply btn border border-slate-300 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-900 hover:text-white focus-visible:ring-primary-500;
++  }
++
++  /* Ghost button for dark cinematic backgrounds. */
++  .btn-ghost-light {
++    @apply btn border border-white/25 bg-white/5 text-white backdrop-blur-sm hover:border-white/60 hover:bg-white/10;
+   }
+ 
+   .input {
+-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500;
++    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 shadow-sm transition-colors duration-200 placeholder:text-slate-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500;
++  }
++
++  /* Form control for dark cinematic panels (hero quick-book). */
++  .input-dark {
++    @apply w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-3 text-sm text-white transition-colors duration-200 placeholder:text-white/40 focus:border-white/50 focus:bg-white/10 focus:outline-none focus:ring-0;
++  }
++
++  /* Makes the native date picker / calendar glyph render dark-mode. */
++  .input-dark {
++    color-scheme: dark;
++  }
++
++  /* Native dropdown lists render on the OS surface — keep them readable. */
++  .input-dark option {
++    @apply bg-ink-800 text-white;
+   }
+ 
+   .section {
+-    @apply py-14 sm:py-20;
++    @apply py-20 sm:py-28;
+   }
+ 
+   .heading-2 {
+-    @apply text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl;
++    @apply font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl;
++  }
++
++  /* Oversized editorial display heading used across the cinematic sections. */
++  .display-xl {
++    @apply font-display font-bold leading-[0.95] tracking-[-0.03em];
++    font-size: clamp(2.25rem, 5.4vw, 4.5rem);
++  }
++
++  .display-lg {
++    @apply font-display font-bold leading-[1] tracking-[-0.025em];
++    font-size: clamp(1.9rem, 4vw, 3.25rem);
++  }
++
++  /* Small uppercase label above a heading. */
++  .eyebrow {
++    @apply inline-flex items-center gap-2.5 text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-600;
++  }
++
++  .eyebrow-light {
++    @apply eyebrow text-white/65;
++  }
++
++  /* Thin hairline rules used to separate editorial blocks. */
++  .hairline {
++    @apply h-px w-full bg-slate-200;
++  }
++
++  .hairline-light {
++    @apply h-px w-full bg-white/10;
++  }
++
++  /* Animated underline for text links. */
++  .link-underline {
++    @apply relative inline-block;
++  }
++
++  .link-underline::after {
++    content: '';
++    @apply absolute inset-x-0 -bottom-0.5 h-px origin-right scale-x-0 bg-current transition-transform duration-500 ease-cinematic;
++  }
++
++  .link-underline:hover::after,
++  .link-underline:focus-visible::after {
++    @apply origin-left scale-x-100;
++  }
++}
++
++@layer utilities {
++  /* Cinematic vignette + bottom fade used over hero imagery. */
++  .cine-scrim {
++    background:
++      linear-gradient(to top, rgba(5, 6, 7, 0.96) 0%, rgba(5, 6, 7, 0.4) 45%, rgba(5, 6, 7, 0.15) 72%),
++      linear-gradient(to right, rgba(5, 6, 7, 0.85) 0%, rgba(5, 6, 7, 0.35) 55%, rgba(5, 6, 7, 0.05) 100%);
++  }
++
++  [dir='rtl'] .cine-scrim {
++    background:
++      linear-gradient(to top, rgba(5, 6, 7, 0.96) 0%, rgba(5, 6, 7, 0.4) 45%, rgba(5, 6, 7, 0.15) 72%),
++      linear-gradient(to left, rgba(5, 6, 7, 0.85) 0%, rgba(5, 6, 7, 0.35) 55%, rgba(5, 6, 7, 0.05) 100%);
++  }
++
++  /* Soft atmospheric light bloom behind the subject. */
++  .cine-bloom {
++    background: radial-gradient(
++      55% 55% at 68% 42%,
++      rgba(120, 165, 255, 0.2) 0%,
++      rgba(10, 12, 15, 0) 70%
++    );
++  }
++
++  .text-balance {
++    text-wrap: balance;
++  }
++
++  /* Hides scrollbars on horizontal cinematic rails. */
++  .no-scrollbar {
++    -ms-overflow-style: none;
++    scrollbar-width: none;
++  }
++
++  .no-scrollbar::-webkit-scrollbar {
++    display: none;
++  }
++}
++
++/* ---------------------------------------------------------------------------
++   SCROLL REVEAL SYSTEM
++   Driven by <Reveal> (components/motion/Reveal.tsx): an IntersectionObserver
++   flips `data-revealed` and CSS does the work on GPU-friendly properties only
++   (opacity / transform / clip-path). No layout shift, no animation library.
++   --------------------------------------------------------------------------- */
++[data-reveal] {
++  opacity: 0;
++  transition-property: opacity, transform, clip-path;
++  transition-duration: var(--reveal-duration, 900ms);
++  transition-timing-function: var(--ease-cinematic);
++  transition-delay: var(--reveal-delay, 0ms);
++  will-change: opacity, transform;
++}
++
++[data-reveal='up'] {
++  transform: translate3d(0, 28px, 0);
++}
++
++[data-reveal='scale'] {
++  transform: scale(1.06);
++}
++
++/* The observed node itself is never clipped (a clipped element reports an
++   empty intersection rect); the clip travels on its inner wrapper. */
++.reveal-mask-inner {
++  clip-path: inset(0 0 100% 0);
++  transform: translate3d(0, 14px, 0);
++  transition: clip-path var(--reveal-duration, 900ms) var(--ease-cinematic)
++      var(--reveal-delay, 0ms),
++    transform var(--reveal-duration, 900ms) var(--ease-cinematic) var(--reveal-delay, 0ms);
++}
++
++[data-reveal='mask'][data-revealed='true'] .reveal-mask-inner {
++  clip-path: inset(0 0 0 0);
++  transform: none;
++}
++
++[data-reveal='side'] {
++  transform: translate3d(-24px, 0, 0);
++}
++
++[dir='rtl'] [data-reveal='side'] {
++  transform: translate3d(24px, 0, 0);
++}
++
++[data-reveal][data-revealed='true'] {
++  opacity: 1;
++  transform: none;
++  clip-path: inset(0 0 0 0);
++  will-change: auto;
++}
++
++/* ---------------------------------------------------------------------------
++   HERO ENTRANCE
++   Word-by-word rise for the headline. Pure CSS on load (no JS, no layout
++   thrash); reduced-motion users land straight on the final frame.
++   --------------------------------------------------------------------------- */
++.hero-word {
++  display: inline-block;
++  opacity: 0;
++  transform: translate3d(0, 0.45em, 0);
++  animation: hero-word 1.1s var(--ease-cinematic) forwards;
++  animation-delay: var(--word-delay, 0ms);
++}
++
++@keyframes hero-word {
++  to {
++    opacity: 1;
++    transform: translate3d(0, 0, 0);
++  }
++}
++
++/* ---------------------------------------------------------------------------
++   PARALLAX LAYERS (components/motion/ParallaxStage.tsx)
++   The stage publishes --mx/--my (pointer) and --sy (scroll progress); these
++   classes turn them into depth. Transform-only, so there is no layout cost.
++   --------------------------------------------------------------------------- */
++.parallax-back {
++  transform: translate3d(calc(var(--mx, 0) * -18px), calc(var(--my, 0) * -12px + var(--sy, 0) * 70px), 0)
++    scale(1.12);
++  transition: transform 1.2s var(--ease-cinematic);
++  will-change: transform;
++}
++
++.parallax-mid {
++  transform: translate3d(calc(var(--mx, 0) * 10px), calc(var(--sy, 0) * -34px), 0);
++  transition: transform 1s var(--ease-cinematic);
++  will-change: transform;
++}
++
++.parallax-front {
++  transform: translate3d(calc(var(--mx, 0) * 5px), calc(var(--sy, 0) * -60px), 0);
++  opacity: calc(1 - var(--sy, 0) * 0.85);
++  transition: transform 0.9s var(--ease-cinematic);
++  will-change: transform, opacity;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .parallax-back,
++  .parallax-mid,
++  .parallax-front {
++    transform: none;
++    opacity: 1;
++  }
++
++  .parallax-back {
++    transform: scale(1.02);
++  }
++}
++
++/* ---------------------------------------------------------------------------
++   CINEMATIC PAGE INTRO (components/motion/CinematicIntro.tsx)
++   A ~900ms brand curtain. Purely decorative: it never delays or blocks the
++   content rendering underneath, and it is skipped for reduced-motion users.
++   --------------------------------------------------------------------------- */
++.intro-curtain {
++  animation: intro-lift 900ms cubic-bezier(0.76, 0, 0.24, 1) forwards;
++}
++
++@keyframes intro-lift {
++  0%,
++  45% {
++    transform: translate3d(0, 0, 0);
++  }
++  100% {
++    transform: translate3d(0, -101%, 0);
++  }
++}
++
++.intro-mark {
++  animation: intro-mark 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
++}
++
++@keyframes intro-mark {
++  0% {
++    opacity: 0;
++    transform: translate3d(0, 12px, 0);
++  }
++  30%,
++  55% {
++    opacity: 1;
++    transform: translate3d(0, 0, 0);
++  }
++  78%,
++  100% {
++    opacity: 0;
++    transform: translate3d(0, -8px, 0);
++  }
++}
++
++.intro-line {
++  animation: intro-line 900ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
++}
++
++@keyframes intro-line {
++  0% {
++    transform: scaleX(0);
++  }
++  55%,
++  100% {
++    transform: scaleX(1);
+   }
+ }
+ 
+ /* ---------------------------------------------------------------------------
+-   RTL SUPPORT (for future Arabic language)
++   RTL SUPPORT (Arabic)
+    When the <html dir="rtl"> attribute is set, these flip a few directional
+    utilities. Tailwind logical utilities handle most of it automatically.
+    --------------------------------------------------------------------------- */
+diff --git a/components/booking/BookingModal.tsx b/components/booking/BookingModal.tsx
+index 072d27d..f8335b0 100644
+--- a/components/booking/BookingModal.tsx
++++ b/components/booking/BookingModal.tsx
+@@ -1,23 +1,25 @@
+-'use client';
+-
+-import { useState, useEffect, useMemo, useRef } from 'react';
+-import type { Car } from '@/types';
+-import { siteConfig } from '@/data/config';
+-import type { Locale } from '@/i18n/config';
+-import { getDictionary } from '@/i18n/getDictionary';
+-import { pick, format } from '@/i18n';
+-import { estimatePrice, formatPrice } from '@/lib/pricing';
++"use client";
++
++import { useState, useEffect, useMemo, useRef } from "react";
++import { createPortal } from "react-dom";
++import Image from "next/image";
++import type { Car } from "@/types";
++import { siteConfig } from "@/data/config";
++import type { Locale } from "@/i18n/config";
++import { getDictionary } from "@/i18n/getDictionary";
++import { pick, format } from "@/i18n";
++import { estimatePrice, formatPrice } from "@/lib/pricing";
+ import {
+   buildBookingMessage,
+   buildWhatsAppLink,
+   type BookingDetails,
+-} from '@/lib/whatsapp';
+-import { trackWhatsAppClick } from '@/lib/analytics';
+-import { CloseIcon, WhatsAppIcon, CalendarIcon } from '@/components/ui/icons';
++} from "@/lib/whatsapp";
++import { trackWhatsAppClick } from "@/lib/analytics";
++import { CloseIcon, WhatsAppIcon, CalendarIcon } from "@/components/ui/icons";
+ 
+ /** Today's date as yyyy-mm-dd, used to block past dates in the date inputs. */
+ function todayISO(): string {
+-  return new Date().toISOString().split('T')[0];
++  return new Date().toISOString().split("T")[0];
+ }
+ 
+ interface BookingModalProps {
+@@ -50,12 +52,12 @@ export function BookingModal({
+   );
+ 
+   const [form, setForm] = useState<BookingDetails>({
+-    fullName: '',
+-    pickupDate: '',
+-    returnDate: '',
++    fullName: "",
++    pickupDate: "",
++    returnDate: "",
+     pickupLocation: locationOptions[0],
+     dropoffLocation: locationOptions[0],
+-    notes: '',
++    notes: "",
+   });
+ 
+   const dialogRef = useRef<HTMLDivElement>(null);
+@@ -63,21 +65,41 @@ export function BookingModal({
+ 
+   useEffect(() => {
+     if (!open) return;
+-    document.body.style.overflow = 'hidden';
++    document.body.style.overflow = "hidden";
+     const t = setTimeout(() => firstFieldRef.current?.focus(), 50);
+     return () => {
+-      document.body.style.overflow = '';
++      document.body.style.overflow = "";
+       clearTimeout(t);
+     };
+   }, [open]);
+ 
++  // Escape closes; Tab is trapped inside the dialog (accessible dialog).
+   useEffect(() => {
+     if (!open) return;
+     const onKey = (e: KeyboardEvent) => {
+-      if (e.key === 'Escape') onClose();
++      if (e.key === "Escape") {
++        onClose();
++        return;
++      }
++      if (e.key !== "Tab" || !dialogRef.current) return;
++
++      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
++        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
++      );
++      if (focusable.length === 0) return;
++      const first = focusable[0];
++      const last = focusable[focusable.length - 1];
++
++      if (e.shiftKey && document.activeElement === first) {
++        e.preventDefault();
++        last.focus();
++      } else if (!e.shiftKey && document.activeElement === last) {
++        e.preventDefault();
++        first.focus();
++      }
+     };
+-    window.addEventListener('keydown', onKey);
+-    return () => window.removeEventListener('keydown', onKey);
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
+   }, [open, onClose]);
+ 
+   // ---- Validation ---------------------------------------------------------
+@@ -112,11 +134,11 @@ export function BookingModal({
+ 
+   // ---- Real availability check (against the database) --------------------
+   type AvailState =
+-    | { status: 'idle' }
+-    | { status: 'checking' }
+-    | { status: 'available' }
+-    | { status: 'unavailable'; nextDate: string | null };
+-  const [avail, setAvail] = useState<AvailState>({ status: 'idle' });
++    | { status: "idle" }
++    | { status: "checking" }
++    | { status: "available" }
++    | { status: "unavailable"; nextDate: string | null };
++  const [avail, setAvail] = useState<AvailState>({ status: "idle" });
+ 
+   // Only meaningful once both dates are chosen and internally valid.
+   const datesReady =
+@@ -127,11 +149,11 @@ export function BookingModal({
+ 
+   useEffect(() => {
+     if (!open || !datesReady) {
+-      setAvail({ status: 'idle' });
++      setAvail({ status: "idle" });
+       return;
+     }
+     let cancelled = false;
+-    setAvail({ status: 'checking' });
++    setAvail({ status: "checking" });
+     const params = new URLSearchParams({
+       carId: car.id,
+       startDate: form.pickupDate,
+@@ -141,17 +163,19 @@ export function BookingModal({
+     const timer = setTimeout(() => {
+       fetch(`/api/availability?${params.toString()}`)
+         .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+-        .then((data: { available: boolean; nextAvailableDate: string | null }) => {
+-          if (cancelled) return;
+-          setAvail(
+-            data.available
+-              ? { status: 'available' }
+-              : { status: 'unavailable', nextDate: data.nextAvailableDate },
+-          );
+-        })
++        .then(
++          (data: { available: boolean; nextAvailableDate: string | null }) => {
++            if (cancelled) return;
++            setAvail(
++              data.available
++                ? { status: "available" }
++                : { status: "unavailable", nextDate: data.nextAvailableDate },
++            );
++          },
++        )
+         .catch(() => {
+           // On any error, don't block the user — fall back to idle.
+-          if (!cancelled) setAvail({ status: 'idle' });
++          if (!cancelled) setAvail({ status: "idle" });
+         });
+     }, 350);
+     return () => {
+@@ -160,12 +184,16 @@ export function BookingModal({
+     };
+   }, [open, datesReady, car.id, form.pickupDate, form.returnDate]);
+ 
+-  const dateLocale: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', ar: 'ar-MA' };
++  const dateLocale: Record<Locale, string> = {
++    en: "en-GB",
++    fr: "fr-FR",
++    ar: "ar-MA",
++  };
+   const fmtDate = (iso: string) =>
+     new Date(iso).toLocaleDateString(dateLocale[locale], {
+-      day: 'numeric',
+-      month: 'short',
+-      year: 'numeric',
++      day: "numeric",
++      month: "short",
++      year: "numeric",
+     });
+ 
+   const update = (field: keyof BookingDetails, value: string) =>
+@@ -173,18 +201,21 @@ export function BookingModal({
+ 
+   const handleSubmit = (ev: React.FormEvent) => {
+     ev.preventDefault();
+-    if (!isValid || avail.status === 'unavailable') return;
++    if (!isValid || avail.status === "unavailable") return;
+     const message = buildBookingMessage(car, form, dict.wa);
+     trackWhatsAppClick(car.name, trackingLocation);
+-    window.open(buildWhatsAppLink(message), '_blank', 'noopener,noreferrer');
++    window.open(buildWhatsAppLink(message), "_blank", "noopener,noreferrer");
+     onClose();
+   };
+ 
+   if (!open) return null;
+ 
+-  return (
++  // Rendered in a portal on <body>: any ancestor with a transform/filter (the
++  // car card lifts on hover) would otherwise become the containing block for
++  // this fixed overlay and trap the dialog inside the card.
++  return createPortal(
+     <div
+-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4"
++      className="fixed inset-0 z-[60] flex animate-overlay-in items-end justify-center bg-ink-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="booking-modal-title"
+@@ -194,162 +225,208 @@ export function BookingModal({
+     >
+       <div
+         ref={dialogRef}
+-        className="animate-fade-in max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl"
++        className="flex max-h-[92svh] w-full max-w-xl animate-sheet-in flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:animate-modal-in sm:rounded-3xl"
+       >
+-        {/* Header */}
+-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5">
+-          <div>
+-            <h2 id="booking-modal-title" className="text-lg font-bold text-slate-900">
+-              {t.title.replace('{name}', car.name)}
++        {/* Header — the car you are booking, so the choice stays visible */}
++        <div className="relative flex items-center gap-4 border-b border-slate-100 bg-ink-950 p-5 text-white sm:p-6">
++          <span className="relative h-16 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-ink-800 sm:h-20 sm:w-32">
++            <Image
++              src={car.images[0].src}
++              alt=""
++              aria-hidden="true"
++              fill
++              sizes="128px"
++              className="object-cover"
++            />
++          </span>
++          <div className="min-w-0 flex-1">
++            <p className="text-[0.6rem] font-semibold uppercase tracking-[0.24em] text-white/60">
++              {t.yourCar}
++            </p>
++            <h2
++              id="booking-modal-title"
++              className="mt-1 truncate font-display text-lg font-bold tracking-tight sm:text-xl"
++            >
++              {car.name}
+             </h2>
+-            <p className="mt-0.5 text-sm text-slate-500">{dict.contact.formIntro}</p>
++            <p className="mt-1 text-xs text-white/65">{t.intro}</p>
+           </div>
+           <button
+             type="button"
+             onClick={onClose}
+             aria-label={t.close}
+-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
++            className="absolute end-3 top-3 rounded-full p-2 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+           >
+             <CloseIcon className="h-5 w-5" />
+           </button>
+         </div>
+ 
+         {/* Form */}
+-        <form onSubmit={handleSubmit} className="space-y-4 p-5" noValidate>
+-          <Field label={t.fullName} htmlFor="bk-name" error={errors.fullName}>
+-            <input
+-              ref={firstFieldRef}
+-              id="bk-name"
+-              type="text"
+-              value={form.fullName}
+-              onChange={(e) => update('fullName', e.target.value)}
+-              placeholder={t.fullNamePlaceholder}
+-              className="input"
+-              autoComplete="name"
+-              aria-invalid={!!errors.fullName}
+-            />
+-          </Field>
+-
+-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+-            <Field label={t.pickupDate} htmlFor="bk-pickup-date" error={errors.pickupDate}>
++        <form
++          onSubmit={handleSubmit}
++          className="flex min-h-0 flex-1 flex-col"
++          noValidate
++        >
++          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
++            <Field label={t.fullName} htmlFor="bk-name" error={errors.fullName}>
+               <input
+-                id="bk-pickup-date"
+-                type="date"
+-                min={todayISO()}
+-                value={form.pickupDate}
+-                onChange={(e) => update('pickupDate', e.target.value)}
++                ref={firstFieldRef}
++                id="bk-name"
++                type="text"
++                value={form.fullName}
++                onChange={(e) => update("fullName", e.target.value)}
++                placeholder={t.fullNamePlaceholder}
+                 className="input"
+-                aria-invalid={!!errors.pickupDate}
++                autoComplete="name"
++                aria-invalid={!!errors.fullName}
+               />
+             </Field>
+-            <Field label={t.returnDate} htmlFor="bk-return-date" error={errors.returnDate}>
+-              <input
+-                id="bk-return-date"
+-                type="date"
+-                min={form.pickupDate || todayISO()}
+-                value={form.returnDate}
+-                onChange={(e) => update('returnDate', e.target.value)}
+-                className="input"
+-                aria-invalid={!!errors.returnDate}
+-              />
+-            </Field>
+-          </div>
+ 
+-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+-            <Field label={t.pickupLocation} htmlFor="bk-pickup-loc">
+-              <select
+-                id="bk-pickup-loc"
+-                value={form.pickupLocation}
+-                onChange={(e) => update('pickupLocation', e.target.value)}
+-                className="input"
++            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
++              <Field
++                label={t.pickupDate}
++                htmlFor="bk-pickup-date"
++                error={errors.pickupDate}
+               >
+-                {locationOptions.map((loc) => (
+-                  <option key={loc} value={loc}>
+-                    {loc}
+-                  </option>
+-                ))}
+-              </select>
+-            </Field>
+-            <Field label={t.dropoffLocation} htmlFor="bk-dropoff-loc">
+-              <select
+-                id="bk-dropoff-loc"
+-                value={form.dropoffLocation}
+-                onChange={(e) => update('dropoffLocation', e.target.value)}
+-                className="input"
++                <input
++                  id="bk-pickup-date"
++                  type="date"
++                  min={todayISO()}
++                  value={form.pickupDate}
++                  onChange={(e) => update("pickupDate", e.target.value)}
++                  className="input"
++                  aria-invalid={!!errors.pickupDate}
++                />
++              </Field>
++              <Field
++                label={t.returnDate}
++                htmlFor="bk-return-date"
++                error={errors.returnDate}
+               >
+-                {locationOptions.map((loc) => (
+-                  <option key={loc} value={loc}>
+-                    {loc}
+-                  </option>
+-                ))}
+-              </select>
+-            </Field>
+-          </div>
++                <input
++                  id="bk-return-date"
++                  type="date"
++                  min={form.pickupDate || todayISO()}
++                  value={form.returnDate}
++                  onChange={(e) => update("returnDate", e.target.value)}
++                  className="input"
++                  aria-invalid={!!errors.returnDate}
++                />
++              </Field>
++            </div>
+ 
+-          <Field label={t.notes} htmlFor="bk-notes">
+-            <textarea
+-              id="bk-notes"
+-              value={form.notes}
+-              onChange={(e) => update('notes', e.target.value)}
+-              placeholder={t.notesPlaceholder}
+-              rows={2}
+-              className="input resize-none"
+-            />
+-          </Field>
++            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
++              <Field label={t.pickupLocation} htmlFor="bk-pickup-loc">
++                <select
++                  id="bk-pickup-loc"
++                  value={form.pickupLocation}
++                  onChange={(e) => update("pickupLocation", e.target.value)}
++                  className="input"
++                >
++                  {locationOptions.map((loc) => (
++                    <option key={loc} value={loc}>
++                      {loc}
++                    </option>
++                  ))}
++                </select>
++              </Field>
++              <Field label={t.dropoffLocation} htmlFor="bk-dropoff-loc">
++                <select
++                  id="bk-dropoff-loc"
++                  value={form.dropoffLocation}
++                  onChange={(e) => update("dropoffLocation", e.target.value)}
++                  className="input"
++                >
++                  {locationOptions.map((loc) => (
++                    <option key={loc} value={loc}>
++                      {loc}
++                    </option>
++                  ))}
++                </select>
++              </Field>
++            </div>
+ 
+-          {/* Live price estimate */}
+-          <div className="rounded-xl bg-primary-50 p-4">
+-            <div className="flex items-center gap-2 text-sm font-medium text-primary-800">
+-              <CalendarIcon className="h-4 w-4" />
+-              {t.estimate}
++            <Field label={t.notes} htmlFor="bk-notes">
++              <textarea
++                id="bk-notes"
++                value={form.notes}
++                onChange={(e) => update("notes", e.target.value)}
++                placeholder={t.notesPlaceholder}
++                rows={2}
++                className="input resize-none"
++              />
++            </Field>
++
++            {/* Live price estimate */}
++            <div className="rounded-2xl border border-slate-200 bg-bone-50 p-4">
++              <div className="flex items-center gap-2 text-sm font-medium text-primary-800">
++                <CalendarIcon className="h-4 w-4" />
++                {t.estimate}
++              </div>
++              {estimate.days > 0 ? (
++                <p className="mt-1 text-sm text-primary-900">
++                  <span className="text-lg font-bold">
++                    {formatPrice(estimate.total, siteConfig.currency)}
++                  </span>{" "}
++                  <span className="text-primary-700">
++                    ({estimate.days} {estimate.days === 1 ? t.day : t.days} ×{" "}
++                    {formatPrice(estimate.dailyRate, siteConfig.currency)})
++                  </span>
++                </p>
++              ) : (
++                <p className="mt-1 text-sm text-primary-700">{t.fillDates}</p>
++              )}
++              <p className="mt-1 text-xs text-primary-600">
++                {dict.carDetail.included}
++              </p>
+             </div>
+-            {estimate.days > 0 ? (
+-              <p className="mt-1 text-sm text-primary-900">
+-                <span className="text-lg font-bold">
+-                  {formatPrice(estimate.total, siteConfig.currency)}
+-                </span>{' '}
+-                <span className="text-primary-700">
+-                  ({estimate.days} {estimate.days === 1 ? t.day : t.days} ×{' '}
+-                  {formatPrice(estimate.dailyRate, siteConfig.currency)})
+-                </span>
++
++            {/* Real availability feedback (from the database) */}
++            {avail.status === "checking" && (
++              <p className="text-sm text-slate-500">{t.checking}</p>
++            )}
++            {avail.status === "available" && (
++              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
++                {t.datesAvailable}
++              </p>
++            )}
++            {avail.status === "unavailable" && (
++              <p
++                className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
++                role="alert"
++              >
++                {t.datesUnavailable}
++                {avail.nextDate && (
++                  <span className="mt-0.5 block text-red-600">
++                    {format(t.nextAvailable, { date: fmtDate(avail.nextDate) })}
++                  </span>
++                )}
+               </p>
+-            ) : (
+-              <p className="mt-1 text-sm text-primary-700">{t.fillDates}</p>
+             )}
+-            <p className="mt-1 text-xs text-primary-600">{dict.carDetail.included}</p>
+           </div>
+ 
+-          {/* Real availability feedback (from the database) */}
+-          {avail.status === 'checking' && (
+-            <p className="text-sm text-slate-500">{t.checking}</p>
+-          )}
+-          {avail.status === 'available' && (
+-            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
+-              {t.datesAvailable}
+-            </p>
+-          )}
+-          {avail.status === 'unavailable' && (
+-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+-              {t.datesUnavailable}
+-              {avail.nextDate && (
+-                <span className="mt-0.5 block text-red-600">
+-                  {format(t.nextAvailable, { date: fmtDate(avail.nextDate) })}
+-                </span>
+-              )}
++          {/* Sticky action bar — the booking always continues in WhatsApp */}
++          <div className="border-t border-slate-100 bg-white/95 p-5 backdrop-blur sm:p-6">
++            <button
++              type="submit"
++              disabled={
++                !isValid ||
++                avail.status === "unavailable" ||
++                avail.status === "checking"
++              }
++              className="btn-whatsapp w-full py-4 text-base"
++            >
++              <WhatsAppIcon className="h-5 w-5" />
++              {t.send}
++            </button>
++            <p className="mt-3 text-center text-xs text-slate-400">
++              {t.whatsappNote}
+             </p>
+-          )}
+-
+-          <button
+-            type="submit"
+-            disabled={!isValid || avail.status === 'unavailable' || avail.status === 'checking'}
+-            className="btn-whatsapp w-full text-base"
+-          >
+-            <WhatsAppIcon className="h-5 w-5" />
+-            {t.send}
+-          </button>
++          </div>
+         </form>
+       </div>
+-    </div>
++    </div>,
++    document.body,
+   );
+ }
+ 
+@@ -367,7 +444,10 @@ function Field({
+ }) {
+   return (
+     <div>
+-      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-700">
++      <label
++        htmlFor={htmlFor}
++        className="mb-1 block text-sm font-medium text-slate-700"
++      >
+         {label}
+       </label>
+       {children}
+diff --git a/components/booking/FloatingWhatsApp.tsx b/components/booking/FloatingWhatsApp.tsx
+index b5e8fe5..09e5b89 100644
+--- a/components/booking/FloatingWhatsApp.tsx
++++ b/components/booking/FloatingWhatsApp.tsx
+@@ -7,9 +7,13 @@ import { trackWhatsAppClick } from '@/lib/analytics';
+ import { WhatsAppIcon } from '@/components/ui/icons';
+ 
+ /**
+- * Floating WhatsApp button, fixed to the bottom corner on every page, with a
+- * subtle pulse animation. Opens a generic pre-filled chat in the current
+- * language. The pulse ring respects prefers-reduced-motion (see globals.css).
++ * Floating WhatsApp button, fixed to the bottom corner on every page. It stays
++ * a quiet circle until you approach it, then expands to reveal the label —
++ * present without shouting. A single slow pulse ring signals "live chat"; it
++ * respects prefers-reduced-motion (see globals.css).
++ *
++ * On car detail pages the sticky booking bar owns the bottom edge, so
++ * globals.css lifts this button above it (`body:has(#sticky-book-bar)`).
+  */
+ export function FloatingWhatsApp({ locale }: { locale: Locale }) {
+   const dict = getDictionary(locale);
+@@ -22,11 +26,17 @@ export function FloatingWhatsApp({ locale }: { locale: Locale }) {
+       rel="noopener noreferrer"
+       aria-label={dict.common.bookOnWhatsApp}
+       onClick={() => trackWhatsAppClick('floating-button', 'floating')}
+-      className="group fixed bottom-5 end-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-whatsapp-light text-white shadow-lg transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-whatsapp-light focus-visible:ring-offset-2"
++      className="floating-wa group fixed bottom-5 end-5 z-40 flex h-14 items-center gap-3 rounded-full bg-whatsapp-light px-4 text-white shadow-[0_12px_32px_-12px_rgba(37,211,102,0.9)] transition-all duration-500 ease-cinematic hover:bg-[#1eb85a] focus-visible:ring-2 focus-visible:ring-whatsapp-light focus-visible:ring-offset-2"
+     >
+-      <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-whatsapp-light opacity-70" />
+-      <WhatsAppIcon className="relative h-7 w-7" />
+-      <span className="sr-only">{dict.common.bookOnWhatsApp}</span>
++      <span
++        aria-hidden="true"
++        className="absolute inset-0 animate-pulse-ring rounded-full bg-whatsapp-light opacity-60"
++      />
++      <WhatsAppIcon className="relative h-7 w-7 flex-shrink-0" />
++      {/* Label expands on hover/focus (desktop) — never on touch, where space is precious. */}
++      <span className="relative hidden max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold opacity-0 transition-all duration-500 ease-cinematic group-hover:max-w-[14rem] group-hover:opacity-100 group-focus-visible:max-w-[14rem] group-focus-visible:opacity-100 lg:inline-block">
++        {dict.common.bookOnWhatsApp}
++      </span>
+     </a>
+   );
+ }
+diff --git a/components/booking/StickyBookBar.tsx b/components/booking/StickyBookBar.tsx
+index 0f9a589..b1ab22e 100644
+--- a/components/booking/StickyBookBar.tsx
++++ b/components/booking/StickyBookBar.tsx
+@@ -15,13 +15,18 @@ import { BookCarButton } from '@/components/booking/BookCarButton';
+ export function StickyBookBar({ car, locale }: { car: Car; locale: Locale }) {
+   const dict = getDictionary(locale);
+   return (
+-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
++    <div
++      id="sticky-book-bar"
++      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_24px_-12px_rgba(8,12,20,0.25)] backdrop-blur-xl lg:hidden"
++    >
+       <div className="container-page flex items-center justify-between gap-4">
+         <div>
+-          <p className="text-lg font-extrabold leading-none text-primary-600">
++          <p className="font-display text-lg font-bold leading-none text-slate-900">
+             {formatPrice(car.pricePerDay, siteConfig.currency)}
+           </p>
+-          <p className="text-xs text-slate-400">{dict.common.perDay}</p>
++          <p className="mt-1 text-[0.65rem] uppercase tracking-[0.14em] text-slate-400">
++            {dict.common.perDay}
++          </p>
+         </div>
+         <BookCarButton
+           car={car}
+diff --git a/components/cars/CarCard.tsx b/components/cars/CarCard.tsx
+index 49261af..78136f4 100644
+--- a/components/cars/CarCard.tsx
++++ b/components/cars/CarCard.tsx
+@@ -10,9 +10,13 @@ import { BookCarButton } from '@/components/booking/BookCarButton';
+ import { UsersIcon, GearIcon, FuelIcon, LuggageIcon } from '@/components/ui/icons';
+ 
+ /**
+- * A single car card for the fleet grid and featured section. Shows the photo,
+- * name, key specs, price/day, and a "Book on WhatsApp" button. The whole card
+- * (except the button) links to the localized detail page for internal linking.
++ * A single car card for the fleet grid and related-cars rows. Shows the photo,
++ * name, key specs, price/day, and a "Book on WhatsApp" button. The whole image
++ * and title link to the localized detail page (internal linking for SEO).
++ *
++ * Desktop hover slowly pushes into the image and lifts the card; touch devices
++ * get the same information with no hover dependency — the specs and both CTAs
++ * are always visible.
+  */
+ export function CarCard({
+   car,
+@@ -27,7 +31,7 @@ export function CarCard({
+   const detailUrl = localizedPath(locale, `/cars/${car.slug}`);
+ 
+   return (
+-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
++    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-500 ease-cinematic hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_60px_-30px_rgba(8,12,20,0.45)]">
+       {/* Image */}
+       <Link href={detailUrl} className="relative block aspect-[16/10] overflow-hidden bg-slate-100">
+         <Image
+@@ -35,65 +39,72 @@ export function CarCard({
+           alt={pick(car.images[0].alt, locale)}
+           fill
+           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+-          className="object-cover transition-transform duration-300 group-hover:scale-105"
++          className="object-cover transition-transform duration-[900ms] ease-cinematic group-hover:scale-[1.07]"
+           priority={priority}
+           loading={priority ? undefined : 'lazy'}
+         />
+-        <span className="absolute start-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm">
++        {/* Bottom scrim: keeps the badges readable on any photo. */}
++        <span
++          aria-hidden="true"
++          className="absolute inset-0 bg-gradient-to-t from-ink-950/60 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"
++        />
++        <span className="absolute start-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-slate-700 backdrop-blur-sm">
+           {dict.categories[car.category]}
+         </span>
+         {!car.available && (
+-          <span className="absolute end-3 top-3 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-semibold text-white">
++          <span className="absolute end-3 top-3 rounded-full bg-ink-950/85 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-white">
+             {dict.common.unavailable}
+           </span>
+         )}
+       </Link>
+ 
+       {/* Body */}
+-      <div className="flex flex-1 flex-col p-4">
+-        <div className="flex items-start justify-between gap-2">
+-          <h3 className="text-base font-bold text-slate-900">
+-            <Link href={detailUrl} className="hover:text-primary-600">
++      <div className="flex flex-1 flex-col p-5">
++        <div className="flex items-start justify-between gap-3">
++          <h3 className="font-display text-base font-bold tracking-tight text-slate-900">
++            <Link href={detailUrl} className="link-underline">
+               {car.name}
+             </Link>
+           </h3>
+           <div className="text-end">
+-            <p className="text-lg font-extrabold leading-none text-primary-600">
++            <p className="font-display text-lg font-bold leading-none text-slate-900">
+               {formatPrice(car.pricePerDay, siteConfig.currency)}
+             </p>
+-            <p className="text-xs text-slate-400">{dict.common.perDay}</p>
++            <p className="mt-1 text-[0.65rem] uppercase tracking-[0.14em] text-slate-400">
++              {dict.common.perDay}
++            </p>
+           </div>
+         </div>
+ 
+         {/* Key specs */}
+-        <ul className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600">
++        <ul className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4 text-xs text-slate-600">
+           <li className="flex items-center gap-1.5">
+-            <UsersIcon className="h-4 w-4 text-slate-400" />
++            <UsersIcon className="h-4 w-4 text-slate-300" />
+             {car.seats} {dict.common.seats}
+           </li>
+           <li className="flex items-center gap-1.5">
+-            <GearIcon className="h-4 w-4 text-slate-400" />
++            <GearIcon className="h-4 w-4 text-slate-300" />
+             {dict.transmission[car.transmission]}
+           </li>
+           <li className="flex items-center gap-1.5">
+-            <FuelIcon className="h-4 w-4 text-slate-400" />
++            <FuelIcon className="h-4 w-4 text-slate-300" />
+             {dict.fuel[car.fuel]}
+           </li>
+           <li className="flex items-center gap-1.5">
+-            <LuggageIcon className="h-4 w-4 text-slate-400" />
++            <LuggageIcon className="h-4 w-4 text-slate-300" />
+             {car.luggage} {dict.common.bags}
+           </li>
+         </ul>
+ 
+         {/* Actions */}
+-        <div className="mt-4 flex flex-col gap-2 pt-2">
++        <div className="mt-auto flex flex-col gap-2 pt-5">
+           <BookCarButton
+             car={car}
+             locale={locale}
+-            className="btn-whatsapp w-full !py-2.5 text-sm"
++            className="btn-whatsapp w-full !py-3 text-sm"
+             trackingLocation="car-card"
+           />
+-          <Link href={detailUrl} className="btn-outline w-full !py-2.5 text-sm">
++          <Link href={detailUrl} className="btn-outline w-full !py-3 text-sm">
+             {dict.common.viewDetails}
+           </Link>
+         </div>
+diff --git a/components/cars/CarGallery.tsx b/components/cars/CarGallery.tsx
+index 65cc55b..0f8123c 100644
+--- a/components/cars/CarGallery.tsx
++++ b/components/cars/CarGallery.tsx
+@@ -24,21 +24,28 @@ export function CarGallery({
+ 
+   return (
+     <div>
+-      {/* Main image — priority so it's the LCP element (good Core Web Vitals). */}
+-      <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-slate-100">
++      {/* Main image — priority so it's the LCP element (good Core Web Vitals).
++          Switching images cross-fades instead of cutting, and hovering pushes
++          slowly into the photo. */}
++      <div className="group relative aspect-[16/10] overflow-hidden rounded-3xl bg-ink-800">
+         <Image
++          key={main.src}
+           src={main.src}
+           alt={pick(main.alt, locale)}
+           fill
+           priority
+           sizes="(max-width: 1024px) 100vw, 60vw"
+-          className="object-cover"
++          className="animate-fade-in object-cover transition-transform duration-[1200ms] ease-cinematic group-hover:scale-[1.04]"
++        />
++        <span
++          aria-hidden="true"
++          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/25 to-transparent"
+         />
+       </div>
+ 
+       {/* Thumbnails */}
+       {images.length > 1 && (
+-        <div className="mt-3 flex gap-3 overflow-x-auto pb-1" role="group" aria-label={carName}>
++        <div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-1" role="group" aria-label={carName}>
+           {images.map((img, i) => (
+             <button
+               key={i}
+@@ -46,8 +53,10 @@ export function CarGallery({
+               onClick={() => setActive(i)}
+               aria-label={pick(img.alt, locale)}
+               aria-current={i === active}
+-              className={`relative aspect-[16/10] h-20 flex-shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
+-                i === active ? 'border-primary-600' : 'border-transparent hover:border-slate-300'
++              className={`relative aspect-[16/10] h-20 flex-shrink-0 overflow-hidden rounded-xl transition-all duration-500 ease-cinematic ${
++                i === active
++                  ? 'opacity-100 ring-2 ring-slate-900 ring-offset-2'
++                  : 'opacity-60 hover:opacity-100'
+               }`}
+             >
+               <Image
+diff --git a/components/cars/FleetBrowser.tsx b/components/cars/FleetBrowser.tsx
+index 7adfe38..4ee586d 100644
+--- a/components/cars/FleetBrowser.tsx
++++ b/components/cars/FleetBrowser.tsx
+@@ -88,13 +88,15 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr]">
+       {/* Filters */}
+       <aside aria-label={t.filters}>
+-        <div className="sticky top-24 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
++        <div className="sticky top-24 space-y-7 rounded-3xl border border-slate-200 bg-white p-6">
+           <div className="flex items-center justify-between">
+-            <h2 className="text-base font-bold text-slate-900">{t.filters}</h2>
++            <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
++              {t.filters}
++            </h2>
+             <button
+               type="button"
+               onClick={resetFilters}
+-              className="text-xs font-medium text-primary-600 hover:underline"
++              className="link-underline text-xs font-medium text-primary-600"
+             >
+               {dict.common.reset}
+             </button>
+@@ -102,7 +104,9 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+ 
+           {/* Category */}
+           <fieldset>
+-            <legend className="mb-2 text-sm font-medium text-slate-700">{t.category}</legend>
++            <legend className="mb-2.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
++              {t.category}
++            </legend>
+             <div className="flex flex-wrap gap-2">
+               {categoryOptions.map((c) => (
+                 <button
+@@ -110,9 +114,9 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+                   type="button"
+                   aria-pressed={category === c.value}
+                   onClick={() => setCategory(c.value)}
+-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
++                  className={`rounded-full px-3.5 py-2 text-xs font-medium transition-all duration-300 ease-cinematic ${
+                     category === c.value
+-                      ? 'bg-primary-600 text-white'
++                      ? 'bg-slate-900 text-white'
+                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                   }`}
+                 >
+@@ -124,7 +128,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+ 
+           {/* Transmission */}
+           <div>
+-            <label htmlFor="filter-transmission" className="mb-1.5 block text-sm font-medium text-slate-700">
++            <label htmlFor="filter-transmission" className="mb-2 block text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
+               {t.transmission}
+             </label>
+             <select
+@@ -143,7 +147,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+ 
+           {/* Fuel */}
+           <div>
+-            <label htmlFor="filter-fuel" className="mb-1.5 block text-sm font-medium text-slate-700">
++            <label htmlFor="filter-fuel" className="mb-2 block text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
+               {t.fuel}
+             </label>
+             <select
+@@ -162,7 +166,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+ 
+           {/* Price range */}
+           <div>
+-            <label htmlFor="filter-price" className="mb-1.5 block text-sm font-medium text-slate-700">
++            <label htmlFor="filter-price" className="mb-2 block text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
+               {t.maxPrice}:{' '}
+               <span className="font-bold text-primary-600">
+                 {formatPrice(maxPrice, siteConfig.currency)}
+@@ -177,7 +181,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+               step={50}
+               value={maxPrice}
+               onChange={(e) => setMaxPrice(Number(e.target.value))}
+-              className="w-full accent-primary-600"
++              className="w-full accent-slate-900"
+             />
+           </div>
+         </div>
+@@ -185,7 +189,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+ 
+       {/* Results */}
+       <div>
+-        <p className="mb-4 text-sm text-slate-500" aria-live="polite">
++        <p className="mb-5 text-xs uppercase tracking-[0.16em] text-slate-400" aria-live="polite">
+           {loading ? t.updating : countLabel}
+         </p>
+ 
+@@ -198,8 +202,8 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale })
+             ))}
+           </div>
+         ) : (
+-          <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+-            <p className="text-lg font-semibold text-slate-700">{t.noMatchTitle}</p>
++          <div className="rounded-3xl border border-dashed border-slate-300 p-14 text-center">
++            <p className="font-display text-lg font-semibold text-slate-900">{t.noMatchTitle}</p>
+             <p className="mt-1 text-sm text-slate-500">{t.noMatchText}</p>
+             <button type="button" onClick={resetFilters} className="btn-primary mt-4">
+               {t.resetFilters}
+diff --git a/components/home/FaqSection.tsx b/components/home/FaqSection.tsx
+index a0fd6f0..4cc2ac2 100644
+--- a/components/home/FaqSection.tsx
++++ b/components/home/FaqSection.tsx
+@@ -4,32 +4,44 @@ import type { Locale } from '@/i18n/config';
+ import { getDictionary } from '@/i18n/getDictionary';
+ import { localizedPath } from '@/i18n';
+ import { Accordion } from '@/components/ui/Accordion';
++import { Reveal } from '@/components/motion/Reveal';
+ 
+ /**
+  * Homepage FAQ preview — shows the first few questions and links to the full
+- * /faq page (which carries the FAQPage schema).
++ * /faq page (which carries the FAQPage schema). Laid out as a two-column
++ * editorial block so the answers get room to breathe.
+  */
+ export function FaqSection({ locale }: { locale: Locale }) {
+-  const t = getDictionary(locale).faqSection;
++  const dict = getDictionary(locale);
++  const t = dict.faqSection;
+   const preview = faqs.slice(0, 6);
+ 
+   return (
+-    <section className="section bg-slate-50">
+-      <div className="container-page">
+-        <div className="mx-auto max-w-2xl text-center">
+-          <h2 className="heading-2">{t.heading}</h2>
+-          <p className="mt-3 text-slate-500">{t.subtitle}</p>
+-        </div>
++    <section className="section bg-white">
++      <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[22rem_1fr] lg:gap-20">
++        <Reveal variant="up">
++          <div className="lg:sticky lg:top-28">
++            <p className="eyebrow">
++              <span className="h-px w-8 bg-primary-600/50" aria-hidden="true" />
++              {t.eyebrow}
++            </p>
++            <h2 className="display-lg mt-5 text-slate-900">{t.heading}</h2>
++            <p className="mt-4 text-sm leading-relaxed text-slate-500">{t.subtitle}</p>
++            <p className="mt-6 text-sm text-slate-500">
++              {t.still}{' '}
++              <Link
++                href={localizedPath(locale, '/faq')}
++                className="link-underline font-semibold text-primary-600"
++              >
++                {t.seeAll}
++              </Link>
++            </p>
++          </div>
++        </Reveal>
+ 
+-        <div className="mx-auto mt-8 max-w-3xl">
++        <Reveal variant="up" delay={120}>
+           <Accordion items={preview} locale={locale} />
+-          <p className="mt-6 text-center text-sm text-slate-500">
+-            {t.still}{' '}
+-            <Link href={localizedPath(locale, '/faq')} className="font-semibold text-primary-600 hover:underline">
+-              {t.seeAll}
+-            </Link>
+-          </p>
+-        </div>
++        </Reveal>
+       </div>
+     </section>
+   );
+diff --git a/components/home/FeaturedCars.tsx b/components/home/FeaturedCars.tsx
+index d8ce06b..4bba289 100644
+--- a/components/home/FeaturedCars.tsx
++++ b/components/home/FeaturedCars.tsx
+@@ -1,37 +1,43 @@
+-import Link from 'next/link';
+ import { getFeaturedCars } from '@/lib/cars';
+ import type { Locale } from '@/i18n/config';
+ import { getDictionary } from '@/i18n/getDictionary';
+-import { localizedPath } from '@/i18n';
+-import { CarCard } from '@/components/cars/CarCard';
++import { FleetShowcase } from '@/components/home/FleetShowcase';
++import { Reveal } from '@/components/motion/Reveal';
+ 
+ /**
+- * Homepage "Featured cars" section. Pulls cars flagged `featured: true` from
+- * data/cars.ts. The first card is priority-loaded for better LCP.
++ * Homepage fleet section. Still pulls the cars flagged `featured` from the
++ * database — only the presentation changed: instead of a grid of identical
++ * cards it hands the data to <FleetShowcase>, a configurator-style stage.
+  */
+ export async function FeaturedCars({ locale }: { locale: Locale }) {
+   const cars = await getFeaturedCars();
+   if (cars.length === 0) return null;
+-  const t = getDictionary(locale);
++
++  const dict = getDictionary(locale);
++  const t = dict.showcase;
+ 
+   return (
+-    <section className="section">
+-      <div className="container-page">
+-        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
+-          <div>
+-            <h2 className="heading-2">{t.featured.heading}</h2>
+-            <p className="mt-2 text-slate-500">{t.featured.subtitle}</p>
++    <section className="on-dark relative overflow-hidden bg-ink-950 py-20 text-white sm:py-28">
++      {/* A single soft light source keeps the dark section from going flat. */}
++      <div aria-hidden="true" className="pointer-events-none absolute inset-0 cine-bloom" />
++
++      <div className="container-wide relative">
++        <Reveal variant="up">
++          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
++            <div className="max-w-2xl">
++              <p className="eyebrow-light">
++                <span className="h-px w-8 bg-white/40" aria-hidden="true" />
++                {t.eyebrow}
++              </p>
++              <h2 className="display-lg mt-5 text-balance text-white">{t.heading}</h2>
++            </div>
++            <p className="max-w-sm text-sm leading-relaxed text-white/65">{t.subtitle}</p>
+           </div>
+-          <Link href={localizedPath(locale, '/cars')} className="btn-outline">
+-            {t.common.viewAllCars}
+-          </Link>
+-        </div>
++        </Reveal>
+ 
+-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+-          {cars.map((car, i) => (
+-            <CarCard key={car.id} car={car} locale={locale} priority={i === 0} />
+-          ))}
+-        </div>
++        <Reveal variant="up" delay={140} className="mt-12">
++          <FleetShowcase cars={cars} locale={locale} />
++        </Reveal>
+       </div>
+     </section>
+   );
+diff --git a/components/home/FinalCta.tsx b/components/home/FinalCta.tsx
+index 0c42218..4314de1 100644
+--- a/components/home/FinalCta.tsx
++++ b/components/home/FinalCta.tsx
+@@ -1,44 +1,82 @@
++import Image from 'next/image';
+ import { siteConfig } from '@/data/config';
+ import type { Locale } from '@/i18n/config';
+ import { getDictionary } from '@/i18n/getDictionary';
+ import { format } from '@/i18n';
+ import { genericInquiryMessage } from '@/lib/whatsapp';
+ import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
++import { Magnetic } from '@/components/motion/Magnetic';
++import { Reveal } from '@/components/motion/Reveal';
++import { ParallaxStage } from '@/components/motion/ParallaxStage';
+ import { PhoneIcon } from '@/components/ui/icons';
+ 
+ /**
+- * Final call-to-action band near the bottom of pages, driving the WhatsApp
+- * conversion one more time.
++ * ACT 5 — ACTION.
++ *
++ * The closing frame: full-bleed imagery, one large statement, and the two ways
++ * to actually reach the team. The WhatsApp CTA is unchanged in behaviour —
++ * same pre-filled message, same tracking — just staged as the final beat.
+  */
+ export function FinalCta({ locale }: { locale: Locale }) {
+   const dict = getDictionary(locale);
+   const t = dict.finalCta;
+ 
+   return (
+-    <section className="section">
+-      <div className="container-page">
+-        <div className="relative overflow-hidden rounded-3xl bg-primary-700 px-6 py-14 text-center sm:px-12">
+-          <h2 className="text-2xl font-bold text-white sm:text-3xl">{t.heading}</h2>
+-          <p className="mx-auto mt-3 max-w-xl text-primary-100">
++    <section className="on-dark relative isolate overflow-hidden bg-ink-950 text-white">
++      <ParallaxStage className="absolute inset-0 -z-10">
++        <div className="parallax-back absolute inset-0">
++          <Image
++            src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1800&q=75"
++            alt=""
++            aria-hidden="true"
++            fill
++            sizes="100vw"
++            loading="lazy"
++            className="object-cover opacity-45"
++          />
++        </div>
++        <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/85 to-ink-950/60" />
++      </ParallaxStage>
++
++      <div className="container-page relative py-24 sm:py-32">
++        <Reveal variant="up">
++          <p className="eyebrow-light">
++            <span className="h-px w-8 bg-white/40" aria-hidden="true" />
++            {t.eyebrow}
++          </p>
++        </Reveal>
++
++        <Reveal variant="mask" delay={100} duration={1100}>
++          <h2 className="display-xl mt-6 max-w-4xl text-balance text-white">{t.statement}</h2>
++        </Reveal>
++
++        <Reveal variant="up" delay={220}>
++          <p className="mt-6 max-w-xl text-base leading-relaxed text-white/60">
+             {format(t.subtitle, { city: siteConfig.city })}
+           </p>
+-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+-            <WhatsAppButton
+-              message={genericInquiryMessage(dict.wa)}
+-              label={dict.common.bookOnWhatsApp}
+-              trackingName="final-cta"
+-              trackingLocation="home-final-cta"
+-              className="btn-whatsapp !px-6 !py-3 text-base"
+-            />
++        </Reveal>
++
++        <Reveal variant="up" delay={340}>
++          <div className="mt-10 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
++            <Magnetic>
++              <WhatsAppButton
++                message={genericInquiryMessage(dict.wa)}
++                label={dict.common.bookOnWhatsApp}
++                trackingName="final-cta"
++                trackingLocation="home-final-cta"
++                className="btn-whatsapp w-full px-7 py-4 text-base sm:w-auto"
++              />
++            </Magnetic>
+             <a
+               href={`tel:${siteConfig.phone.replace(/\s/g, '')}`}
+-              className="btn inline-flex items-center gap-2 bg-white px-6 py-3 text-base text-primary-700 hover:bg-primary-50"
++              className="btn-ghost-light w-full px-7 py-4 text-base sm:w-auto"
+             >
+               <PhoneIcon className="h-5 w-5" />
+               {siteConfig.phone}
+             </a>
+           </div>
+-        </div>
++          <p className="mt-5 text-xs text-white/60">{t.note}</p>
++        </Reveal>
+       </div>
+     </section>
+   );
+diff --git a/components/home/FleetShowcase.tsx b/components/home/FleetShowcase.tsx
+new file mode 100644
+index 0000000..52d4a6b
+--- /dev/null
++++ b/components/home/FleetShowcase.tsx
+@@ -0,0 +1,201 @@
++'use client';
++
++import { useState } from 'react';
++import Image from 'next/image';
++import Link from 'next/link';
++import type { Car } from '@/types';
++import { siteConfig } from '@/data/config';
++import type { Locale } from '@/i18n/config';
++import { getDictionary } from '@/i18n/getDictionary';
++import { pick, localizedPath } from '@/i18n';
++import { formatPrice } from '@/lib/pricing';
++import { BookCarButton } from '@/components/booking/BookCarButton';
++import { Magnetic } from '@/components/motion/Magnetic';
++import {
++  UsersIcon,
++  GearIcon,
++  FuelIcon,
++  LuggageIcon,
++  ChevronRightIcon,
++} from '@/components/ui/icons';
++
++/**
++ * ACT 2 & 3 — DESIRE, then EXPLORATION.
++ *
++ * A configurator-style showcase instead of a grid of identical cards: one
++ * large vehicle holds the stage, and selecting another car cross-fades the
++ * image while the name, specs and price update underneath.
++ *
++ * Interaction model:
++ *   • Desktop — hovering a name previews it, clicking selects it.
++ *   • Touch   — tapping selects (no hover dependency), and the selector is a
++ *               horizontally scrollable rail so it stays thumb-friendly.
++ * Every car keeps its link to the detail page and its existing WhatsApp
++ * booking button, so nothing about the booking flow changes.
++ */
++export function FleetShowcase({ cars, locale }: { cars: Car[]; locale: Locale }) {
++  const dict = getDictionary(locale);
++  const t = dict.showcase;
++  const [active, setActive] = useState(0);
++
++  if (cars.length === 0) return null;
++
++  const car = cars[Math.min(active, cars.length - 1)];
++  const detailUrl = localizedPath(locale, `/cars/${car.slug}`);
++
++  const specs = [
++    { icon: UsersIcon, value: `${car.seats} ${dict.common.seats}` },
++    { icon: GearIcon, value: dict.transmission[car.transmission] },
++    { icon: FuelIcon, value: dict.fuel[car.fuel] },
++    { icon: LuggageIcon, value: `${car.luggage} ${dict.common.bags}` },
++  ];
++
++  return (
++    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_22rem] lg:items-end lg:gap-14">
++      {/* ---------------- Stage: the car itself ---------------- */}
++      <div className="order-1">
++        <div className="relative aspect-[16/11] w-full overflow-hidden rounded-3xl bg-ink-800 sm:aspect-[16/9]">
++          {cars.map((c, i) => (
++            <Image
++              key={c.id}
++              src={c.images[0].src}
++              alt={pick(c.images[0].alt, locale)}
++              fill
++              sizes="(max-width: 1024px) 100vw, 62vw"
++              priority={i === 0}
++              loading={i === 0 ? undefined : 'lazy'}
++              className={`object-cover transition-all duration-[1100ms] ease-cinematic ${
++                i === active ? 'scale-100 opacity-100' : 'scale-105 opacity-0'
++              }`}
++            />
++          ))}
++
++          {/* Legibility scrim + the car's identity, sitting on the image */}
++          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/90 via-ink-950/20 to-transparent" />
++
++          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-8">
++            <div>
++              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.28em] text-white/60">
++                {car.brand} · {dict.categories[car.category]}
++              </p>
++              <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
++                <Link href={detailUrl} className="link-underline">
++                  {car.name}
++                </Link>
++              </h3>
++            </div>
++            <div className="text-end">
++              <p className="font-display text-2xl font-bold leading-none text-white sm:text-3xl">
++                {formatPrice(car.pricePerDay, siteConfig.currency)}
++              </p>
++              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-white/65">
++                {dict.common.perDay}
++              </p>
++            </div>
++          </div>
++        </div>
++
++        {/* Specs + actions for the car on stage */}
++        <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
++          <ul className="flex flex-wrap gap-x-7 gap-y-3">
++            {specs.map((spec) => (
++              <li key={spec.value} className="flex items-center gap-2 text-sm text-white/70">
++                <spec.icon className="h-4 w-4 text-white/60" />
++                {spec.value}
++              </li>
++            ))}
++          </ul>
++
++          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
++            <Magnetic>
++              <BookCarButton
++                car={car}
++                locale={locale}
++                className="btn-whatsapp w-full px-6 sm:w-auto"
++                trackingLocation="home-showcase"
++              />
++            </Magnetic>
++            <Link href={detailUrl} className="btn-ghost-light group w-full sm:w-auto">
++              {dict.common.viewDetails}
++              <ChevronRightIcon className="rtl-flip h-4 w-4 transition-transform duration-300 ease-cinematic group-hover:translate-x-1" />
++            </Link>
++          </div>
++        </div>
++      </div>
++
++      {/* ---------------- Selector: the rest of the fleet ---------------- */}
++      <div className="order-2">
++        <ul
++          className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:px-0"
++          aria-label={t.selectAria}
++        >
++          {cars.map((c, i) => {
++            const isActive = i === active;
++            return (
++              <li
++                key={c.id}
++                className="w-56 flex-shrink-0 snap-start lg:w-auto lg:border-t lg:border-white/10 lg:first:border-t-0"
++              >
++                <button
++                  type="button"
++                  aria-pressed={isActive}
++                  onClick={() => setActive(i)}
++                  onMouseEnter={() => setActive(i)}
++                  onFocus={() => setActive(i)}
++                  className={`group flex w-full items-center gap-4 rounded-2xl p-3 text-start transition-colors duration-500 ease-cinematic lg:rounded-none lg:px-2 lg:py-4 ${
++                    isActive ? 'bg-white/[0.07] lg:bg-transparent' : 'hover:bg-white/[0.04]'
++                  }`}
++                >
++                  <span
++                    className={`relative h-14 w-20 flex-shrink-0 overflow-hidden rounded-xl transition-all duration-500 ease-cinematic ${
++                      isActive ? 'opacity-100 ring-1 ring-white/40' : 'opacity-50 group-hover:opacity-90'
++                    }`}
++                  >
++                    <Image
++                      src={c.images[0].src}
++                      alt=""
++                      fill
++                      sizes="80px"
++                      aria-hidden="true"
++                      className="object-cover transition-transform duration-700 ease-cinematic group-hover:scale-110"
++                    />
++                  </span>
++
++                  <span className="min-w-0 flex-1">
++                    <span
++                      className={`block truncate font-display text-sm font-semibold tracking-tight transition-colors duration-300 ${
++                        isActive ? 'text-white' : 'text-white/60'
++                      }`}
++                    >
++                      {c.name}
++                    </span>
++                    <span className="mt-0.5 block text-xs text-white/60">
++                      {formatPrice(c.pricePerDay, siteConfig.currency)}
++                      {dict.common.perDayShort}
++                    </span>
++                  </span>
++
++                  {/* Active marker — a thin accent bar, not a badge */}
++                  <span
++                    aria-hidden="true"
++                    className={`hidden h-8 w-0.5 origin-center bg-primary-500 transition-transform duration-500 ease-cinematic lg:block ${
++                      isActive ? 'scale-y-100' : 'scale-y-0'
++                    }`}
++                  />
++                </button>
++              </li>
++            );
++          })}
++        </ul>
++
++        <Link
++          href={localizedPath(locale, '/cars')}
++          className="link-underline mt-6 inline-flex items-center gap-2 text-sm font-semibold text-white/70 transition-colors hover:text-white"
++        >
++          {t.viewAll}
++          <ChevronRightIcon className="rtl-flip h-4 w-4" />
++        </Link>
++      </div>
++    </div>
++  );
++}
+diff --git a/components/home/Hero.tsx b/components/home/Hero.tsx
+index 6f5ec72..1f0b38e 100644
+--- a/components/home/Hero.tsx
++++ b/components/home/Hero.tsx
+@@ -1,51 +1,175 @@
++import { Fragment } from 'react';
+ import Image from 'next/image';
++import Link from 'next/link';
+ import { siteConfig } from '@/data/config';
+ import type { Locale } from '@/i18n/config';
+ import { getDictionary } from '@/i18n/getDictionary';
+-import { format } from '@/i18n';
++import { format, localizedPath } from '@/i18n';
++import { getAllCars } from '@/lib/cars';
++import { formatPrice } from '@/lib/pricing';
++import { genericInquiryMessage } from '@/lib/whatsapp';
+ import { QuickBook } from '@/components/home/QuickBook';
++import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
++import { ParallaxStage } from '@/components/motion/ParallaxStage';
++import { Magnetic } from '@/components/motion/Magnetic';
++import { Reveal } from '@/components/motion/Reveal';
++import { ChevronRightIcon } from '@/components/ui/icons';
+ 
+ /**
+- * Homepage hero: a single H1 (important for SEO), value proposition, and the
+- * quick-book widget. Background image is priority-loaded as the LCP element.
++ * ACT 1 — ARRIVAL.
++ *
++ * Full-viewport cinematic hero: a slow push-in on the car, a layered scrim +
++ * light bloom for depth, pointer/scroll parallax, and a headline that rises
++ * word by word. The single H1 (important for SEO) and the quick-book widget
++ * are unchanged in substance — only the staging is new.
++ *
++ * The background image is priority-loaded as the LCP element, and everything
++ * that moves animates transform/opacity only, so there is no layout shift.
+  */
+-export function Hero({ locale }: { locale: Locale }) {
+-  const t = getDictionary(locale).hero;
++export async function Hero({ locale }: { locale: Locale }) {
++  const dict = getDictionary(locale);
++  const t = dict.hero;
+   const vars = { city: siteConfig.city };
+ 
++  // Live fleet metadata — small, factual, and it makes the hero feel real.
++  const cars = await getAllCars(true);
++  const fromPrice = cars.length ? Math.min(...cars.map((car) => car.pricePerDay)) : 0;
++
++  const title = format(t.title, vars);
++  const words = title.split(' ');
++
++  const stats = [
++    ...(cars.length
++      ? [{ label: t.statFleetLabel, value: format(t.statFleetValue, { count: cars.length }) }]
++      : []),
++    ...(fromPrice
++      ? [
++          {
++            label: t.statFromLabel,
++            value: `${formatPrice(fromPrice, siteConfig.currency)}${dict.common.perDayShort}`,
++          },
++        ]
++      : []),
++    { label: t.statDeliveryLabel, value: t.statDeliveryValue },
++  ];
++
+   return (
+-    <section className="relative isolate overflow-hidden">
+-      <div className="absolute inset-0 -z-10">
+-        <Image
+-          src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1920&q=80"
+-          alt={format(t.badge, vars)}
+-          fill
+-          priority
+-          sizes="100vw"
+-          className="object-cover"
+-        />
+-        <div className="absolute inset-0 bg-gradient-to-r from-slate-900/85 via-slate-900/65 to-slate-900/40" />
+-      </div>
++    <section className="on-dark relative isolate -mt-[var(--header-height)] flex min-h-[92svh] flex-col justify-end overflow-hidden bg-ink-950 text-white">
++      {/* Sentinel: while this is on screen the header stays transparent. */}
++      <span id="hero-sentinel" aria-hidden="true" className="absolute top-0 h-[55vh] w-px" />
++
++      {/* --- Layers 1–3: image, cinematic scrim, atmospheric light --------- */}
++      <ParallaxStage className="absolute inset-0 -z-10">
++        <div className="parallax-back absolute inset-0">
++          <Image
++            src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=2400&q=85"
++            alt={format(t.badge, vars)}
++            fill
++            priority
++            sizes="100vw"
++            className="animate-slow-zoom object-cover"
++          />
++        </div>
++        <div className="absolute inset-0 cine-scrim" />
++        <div className="absolute inset-0 cine-bloom" />
++      </ParallaxStage>
++
++      {/* --- Layer 4: typography + CTA ------------------------------------- */}
++      <div className="container-page relative pb-10 pt-[calc(var(--header-height)+5rem)] sm:pb-14">
++        <div className="parallax-front max-w-4xl">
++          <Reveal variant="fade" duration={1100}>
++            <p className="eyebrow-light">
++              <span className="h-px w-8 bg-white/40" aria-hidden="true" />
++              {format(t.badge, vars)}
++            </p>
++          </Reveal>
+ 
+-      <div className="container-page py-16 sm:py-24 lg:py-28">
+-        <div className="max-w-2xl">
+-          <p className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white ring-1 ring-inset ring-white/20">
+-            {format(t.badge, vars)}
+-          </p>
+           {/* The single H1 for the homepage */}
+-          <h1 className="mt-4 text-3xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">
+-            {format(t.title, vars)}
++          <h1 className="display-xl mt-6 max-w-4xl text-balance text-white [font-size:clamp(2rem,4.4vw,3.75rem)]">
++            {words.map((word, i) => (
++              // The space lives outside the inline-block, or it collapses.
++              <Fragment key={`${word}-${i}`}>
++                <span
++                  className="hero-word"
++                  style={{ '--word-delay': `${180 + i * 55}ms` } as React.CSSProperties}
++                >
++                  {word}
++                </span>
++                {i < words.length - 1 ? ' ' : ''}
++              </Fragment>
++            ))}
+           </h1>
+-          <p className="mt-4 max-w-xl text-base text-slate-200 sm:text-lg">{t.subtitle}</p>
+-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-slate-100">
+-            <li>✅ {t.bullet1}</li>
+-            <li>✅ {t.bullet2}</li>
+-            <li>✅ {t.bullet3}</li>
+-          </ul>
++
++          <Reveal variant="up" delay={480} duration={1000}>
++            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">
++              {t.subtitle}
++            </p>
++          </Reveal>
++
++          <Reveal variant="up" delay={620} duration={900}>
++            <div className="mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
++              <Magnetic>
++                <WhatsAppButton
++                  message={genericInquiryMessage(dict.wa)}
++                  label={dict.common.bookOnWhatsApp}
++                  trackingName="hero-cta"
++                  trackingLocation="hero"
++                  className="btn-whatsapp w-full px-7 py-4 text-base sm:w-auto"
++                />
++              </Magnetic>
++              <Link
++                href={localizedPath(locale, '/cars')}
++                className="btn-ghost-light group w-full px-7 py-4 text-base sm:w-auto"
++              >
++                {t.exploreFleet}
++                <ChevronRightIcon className="rtl-flip h-4 w-4 transition-transform duration-300 ease-cinematic group-hover:translate-x-1" />
++              </Link>
++            </div>
++          </Reveal>
++
++          {/* Small metadata strip — quiet proof, not decoration. */}
++          <Reveal variant="up" delay={760} duration={900}>
++            <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-4 border-t border-white/10 pt-6">
++              {stats.map((stat) => (
++                <div key={stat.label}>
++                  <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-white/60">
++                    {stat.label}
++                  </dt>
++                  <dd className="mt-1.5 font-display text-lg font-semibold text-white">
++                    {stat.value}
++                  </dd>
++                </div>
++              ))}
++            </dl>
++          </Reveal>
+         </div>
+ 
+-        <div className="mt-10">
+-          <QuickBook locale={locale} />
++        {/* Scroll indicator */}
++        <div
++          aria-hidden="true"
++          className="pointer-events-none absolute bottom-10 end-4 hidden flex-col items-center gap-3 sm:end-6 lg:flex"
++        >
++          <span className="text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-white/60">
++            {t.scroll}
++          </span>
++          <span className="relative block h-14 w-px overflow-hidden bg-white/15">
++            <span className="absolute inset-0 block animate-scroll-hint bg-white/80" />
++          </span>
++        </div>
++      </div>
++
++      {/* --- The booking widget, seated on the dark floor of the hero ------ */}
++      <div className="relative border-t border-white/10 bg-ink-950/80 backdrop-blur-md">
++        <div className="container-page py-8">
++          <Reveal variant="up" delay={120} duration={900}>
++            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
++              <h2 className="font-display text-lg font-semibold tracking-tight text-white">
++                {t.quickBookTitle}
++              </h2>
++              <p className="text-xs text-white/60">{t.quickBookNote}</p>
++            </div>
++            <QuickBook locale={locale} />
++          </Reveal>
+         </div>
+       </div>
+     </section>
+diff --git a/components/home/QuickBook.tsx b/components/home/QuickBook.tsx
+index d5e1caa..11dbef3 100644
+--- a/components/home/QuickBook.tsx
++++ b/components/home/QuickBook.tsx
+@@ -62,14 +62,14 @@ export function QuickBook({ locale }: { locale: Locale }) {
+   return (
+     <form
+       onSubmit={handleSubmit}
+-      className="grid grid-cols-1 gap-4 rounded-2xl bg-white p-5 shadow-xl sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
++      className="grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur-md sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
+       aria-label={t.ariaLabel}
+     >
+       <div>
+-        <label htmlFor="qb-location" className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
++        <label htmlFor="qb-location" className="mb-1.5 flex items-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-white/65">
+           <MapPinIcon className="h-3.5 w-3.5" /> {t.pickupLocation}
+         </label>
+-        <select id="qb-location" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} className="input">
++        <select id="qb-location" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} className="input-dark">
+           {locationOptions.map((loc) => (
+             <option key={loc} value={loc}>
+               {loc}
+@@ -79,24 +79,24 @@ export function QuickBook({ locale }: { locale: Locale }) {
+       </div>
+ 
+       <div>
+-        <label htmlFor="qb-pickup" className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
++        <label htmlFor="qb-pickup" className="mb-1.5 flex items-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-white/65">
+           <CalendarIcon className="h-3.5 w-3.5" /> {t.pickupDate}
+         </label>
+-        <input id="qb-pickup" type="date" min={todayISO()} value={pickupDate} onChange={(e) => setPickupDate(e.target.value)} className="input" />
++        <input id="qb-pickup" type="date" min={todayISO()} value={pickupDate} onChange={(e) => setPickupDate(e.target.value)} className="input-dark" />
+       </div>
+ 
+       <div>
+-        <label htmlFor="qb-return" className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
++        <label htmlFor="qb-return" className="mb-1.5 flex items-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-white/65">
+           <CalendarIcon className="h-3.5 w-3.5" /> {t.returnDate}
+         </label>
+-        <input id="qb-return" type="date" min={pickupDate || todayISO()} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} className="input" />
++        <input id="qb-return" type="date" min={pickupDate || todayISO()} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} className="input-dark" />
+       </div>
+ 
+       <div>
+-        <label htmlFor="qb-category" className="mb-1 block text-xs font-semibold text-slate-600">
++        <label htmlFor="qb-category" className="mb-1.5 block text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-white/65">
+           {t.carCategory}
+         </label>
+-        <select id="qb-category" value={category} onChange={(e) => setCategory(e.target.value)} className="input">
++        <select id="qb-category" value={category} onChange={(e) => setCategory(e.target.value)} className="input-dark">
+           {categoryOptions.map((c) => (
+             <option key={c.value} value={c.value}>
+               {c.label}
+@@ -106,11 +106,11 @@ export function QuickBook({ locale }: { locale: Locale }) {
+       </div>
+ 
+       <div className="flex flex-col gap-2">
+-        <button type="submit" className="btn-whatsapp w-full !py-2.5">
++        <button type="submit" className="btn-whatsapp w-full !py-3">
+           <WhatsAppIcon className="h-5 w-5" />
+           {t.checkOnWhatsApp}
+         </button>
+-        <button type="button" onClick={browseFleet} className="text-xs font-medium text-primary-600 hover:underline">
++        <button type="button" onClick={browseFleet} className="link-underline self-center text-xs font-medium text-white/60 transition-colors hover:text-white">
+           {t.browseFleet}
+         </button>
+       </div>
+diff --git a/components/home/Testimonials.tsx b/components/home/Testimonials.tsx
+index 8fdd147..6b72c8f 100644
+--- a/components/home/Testimonials.tsx
++++ b/components/home/Testimonials.tsx
+@@ -5,22 +5,28 @@ import { reviews, averageRating, reviewCount, hasReviews } from '@/data/reviews'
+ import type { Locale } from '@/i18n/config';
+ import { getDictionary } from '@/i18n/getDictionary';
+ import { pick } from '@/i18n';
+-import { StarIcon } from '@/components/ui/icons';
++import { StarIcon, ChevronRightIcon } from '@/components/ui/icons';
++import { Reveal } from '@/components/motion/Reveal';
+ 
+ /** Row of filled/empty stars for a given rating. */
+-function Stars({ rating }: { rating: number }) {
++function Stars({ rating, className = '' }: { rating: number; className?: string }) {
+   return (
+-    <div className="flex" role="img" aria-label={`${rating}/5`}>
++    <div className={`flex gap-0.5 ${className}`} role="img" aria-label={`${rating}/5`}>
+       {Array.from({ length: 5 }).map((_, i) => (
+-        <StarIcon key={i} className={`h-5 w-5 ${i < rating ? 'text-amber-400' : 'text-slate-200'}`} />
++        <StarIcon
++          key={i}
++          className={`h-4 w-4 ${i < rating ? 'text-amber-400' : 'text-white/15'}`}
++        />
+       ))}
+     </div>
+   );
+ }
+ 
+ /**
+- * Customer testimonials slider. Real reviews come from data/reviews.ts. The
+- * whole section hides itself automatically if there are no reviews.
++ * Customer testimonials, presented as an editorial pull-quote rather than a
++ * card carousel. Real reviews still come from data/reviews.ts and the whole
++ * section hides itself automatically when there are none — no invented
++ * social proof.
+  */
+ export function Testimonials({ locale }: { locale: Locale }) {
+   const t = getDictionary(locale).testimonials;
+@@ -33,57 +39,99 @@ export function Testimonials({ locale }: { locale: Locale }) {
+   const review = reviews[index];
+ 
+   return (
+-    <section className="section" aria-label={t.heading}>
+-      <div className="container-page">
+-        <div className="mx-auto max-w-2xl text-center">
+-          <h2 className="heading-2">{t.heading}</h2>
+-          <div className="mt-3 flex items-center justify-center gap-2">
+-            <Stars rating={Math.round(averageRating)} />
+-            <span className="text-sm font-semibold text-slate-700">{averageRating.toFixed(1)}</span>
+-            <span className="text-sm text-slate-400">({reviewCount} {t.reviews})</span>
+-          </div>
+-        </div>
++    <section
++      className="on-dark relative overflow-hidden bg-ink-900 py-20 text-white sm:py-28"
++      aria-label={t.heading}
++    >
++      <div aria-hidden="true" className="pointer-events-none absolute inset-0 cine-bloom" />
+ 
+-        <div className="mx-auto mt-8 max-w-2xl">
+-          <blockquote className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+-            <Stars rating={review.rating} />
+-            <p className="mt-4 text-lg leading-relaxed text-slate-700">“{pick(review.text, locale)}”</p>
+-            <footer className="mt-5">
+-              <p className="font-semibold text-slate-900">{review.author}</p>
+-              {review.car && <p className="text-sm text-slate-400">{t.rented}: {review.car}</p>}
+-            </footer>
+-          </blockquote>
++      <div className="container-page relative">
++        <Reveal variant="up">
++          <div className="flex flex-wrap items-end justify-between gap-6">
++            <div>
++              <p className="eyebrow-light">
++                <span className="h-px w-8 bg-white/40" aria-hidden="true" />
++                {t.eyebrow}
++              </p>
++              <h2 className="display-lg mt-5 text-white">{t.heading}</h2>
++            </div>
++            <div className="flex items-center gap-3">
++              <Stars rating={Math.round(averageRating)} />
++              <span className="font-display text-lg font-semibold">
++                {averageRating.toFixed(1)}
++              </span>
++              <span className="text-sm text-white/60">
++                ({reviewCount} {t.reviews})
++              </span>
++            </div>
++          </div>
++        </Reveal>
+ 
+-          <div className="mt-6 flex items-center justify-center gap-4">
+-            <button
+-              type="button"
+-              onClick={prev}
+-              aria-label={t.prev}
+-              className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-slate-600 hover:bg-slate-50"
++        <Reveal variant="up" delay={120} className="mt-14 block">
++          <figure className="max-w-4xl">
++            {/* The quote itself is the design. */}
++            <blockquote
++              key={review.id}
++              className="animate-fade-in font-display text-2xl font-medium leading-[1.25] tracking-tight text-white sm:text-3xl lg:text-[2.6rem]"
+             >
+-              ‹
+-            </button>
+-            <div className="flex gap-1.5" role="tablist" aria-label={t.heading}>
+-              {reviews.map((_, i) => (
+-                <button
+-                  key={i}
+-                  type="button"
+-                  role="tab"
+-                  aria-selected={i === index}
+-                  aria-label={`${t.review} ${i + 1}`}
+-                  onClick={() => setIndex(i)}
+-                  className={`h-2 rounded-full transition-all ${i === index ? 'w-6 bg-primary-600' : 'w-2 bg-slate-300'}`}
++              <span aria-hidden="true" className="text-white/25">
++                “
++              </span>
++              {pick(review.text, locale)}
++              <span aria-hidden="true" className="text-white/25">
++                ”
++              </span>
++            </blockquote>
++
++            <figcaption className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-6">
++              <span className="font-semibold text-white">{review.author}</span>
++              <Stars rating={review.rating} />
++              {review.car && (
++                <span className="text-sm text-white/60">
++                  {t.rented}: {review.car}
++                </span>
++              )}
++            </figcaption>
++          </figure>
++        </Reveal>
++
++        {/* Controls */}
++        <div className="mt-10 flex items-center gap-5">
++          <button
++            type="button"
++            onClick={prev}
++            aria-label={t.prev}
++            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 text-white/70 transition-all duration-300 ease-cinematic hover:border-white/60 hover:text-white"
++          >
++            <ChevronRightIcon className="h-4 w-4 rotate-180 rtl:rotate-0" />
++          </button>
++          <button
++            type="button"
++            onClick={next}
++            aria-label={t.next}
++            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 text-white/70 transition-all duration-300 ease-cinematic hover:border-white/60 hover:text-white"
++          >
++            <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
++          </button>
++
++          <div className="flex gap-2" role="tablist" aria-label={t.heading}>
++            {reviews.map((r, i) => (
++              <button
++                key={r.id}
++                type="button"
++                role="tab"
++                aria-selected={i === index}
++                aria-label={`${t.review} ${i + 1}`}
++                onClick={() => setIndex(i)}
++                className="group flex h-11 items-center px-1"
++              >
++                <span
++                  className={`block h-px transition-all duration-500 ease-cinematic ${
++                    i === index ? 'w-12 bg-white' : 'w-6 bg-white/25 group-hover:bg-white/60'
++                  }`}
+                 />
+-              ))}
+-            </div>
+-            <button
+-              type="button"
+-              onClick={next}
+-              aria-label={t.next}
+-              className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-slate-600 hover:bg-slate-50"
+-            >
+-              ›
+-            </button>
++              </button>
++            ))}
+           </div>
+         </div>
+       </div>
+diff --git a/components/home/WhyChooseUs.tsx b/components/home/WhyChooseUs.tsx
+index ce3c8e9..c30aa3b 100644
+--- a/components/home/WhyChooseUs.tsx
++++ b/components/home/WhyChooseUs.tsx
+@@ -3,44 +3,76 @@ import type { Locale } from '@/i18n/config';
+ import { getDictionary } from '@/i18n/getDictionary';
+ import { format } from '@/i18n';
+ import { TrustBadges } from '@/components/ui/TrustBadges';
++import { Reveal } from '@/components/motion/Reveal';
+ 
+ /**
+- * "Why choose us" section: value props plus the reusable trust badges.
++ * ACT 4 — TRUST.
++ *
++ * The same four value propositions as before, told as a numbered editorial
++ * sequence (01 → 04) instead of four identical boxes. Each row reveals as it
++ * enters the viewport, so the argument builds as the visitor scrolls. The
++ * trust badges are kept underneath — they do concrete conversion work.
+  */
+ export function WhyChooseUs({ locale }: { locale: Locale }) {
+-  const t = getDictionary(locale).why;
++  const dict = getDictionary(locale);
++  const t = dict.why;
+   const vars = { brand: siteConfig.brand, city: siteConfig.city };
+ 
+   const points = [
+-    { emoji: '⚡', title: t.point1Title, text: t.point1Text },
+-    { emoji: '💬', title: t.point2Title, text: t.point2Text },
+-    { emoji: '🚙', title: t.point3Title, text: t.point3Text },
+-    { emoji: '📍', title: t.point4Title, text: format(t.point4Text, vars) },
++    { title: t.point1Title, text: t.point1Text },
++    { title: t.point2Title, text: t.point2Text },
++    { title: t.point3Title, text: t.point3Text },
++    { title: t.point4Title, text: format(t.point4Text, vars) },
+   ];
+ 
+   return (
+-    <section className="section bg-slate-50">
++    <section className="section bg-bone-50">
+       <div className="container-page">
+-        <div className="mx-auto max-w-2xl text-center">
+-          <h2 className="heading-2">{format(t.heading, vars)}</h2>
+-          <p className="mt-3 text-slate-500">{format(t.subtitle, vars)}</p>
+-        </div>
++        <Reveal variant="up">
++          <div className="max-w-3xl">
++            <p className="eyebrow">
++              <span className="h-px w-8 bg-primary-600/50" aria-hidden="true" />
++              {format(t.eyebrow, vars)}
++            </p>
++            <h2 className="display-lg mt-5 text-balance text-slate-900">
++              {format(t.heading, vars)}
++            </h2>
++            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-500">
++              {format(t.subtitle, vars)}
++            </p>
++          </div>
++        </Reveal>
+ 
+-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+-          {points.map((p) => (
+-            <div key={p.title} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+-              <div className="text-3xl" aria-hidden="true">
+-                {p.emoji}
++        <ol className="mt-16 border-t border-slate-200">
++          {points.map((point, i) => (
++            <Reveal as="li" key={point.title} variant="up" delay={i * 90} className="block">
++              <div className="group grid grid-cols-1 gap-4 border-b border-slate-200 py-9 transition-colors duration-500 sm:grid-cols-[7rem_1fr] sm:gap-10 lg:grid-cols-[9rem_18rem_1fr]">
++                <span
++                  aria-hidden="true"
++                  className="font-display text-4xl font-bold tabular-nums leading-none text-slate-300 transition-colors duration-500 ease-cinematic group-hover:text-primary-600 sm:text-5xl"
++                >
++                  {String(i + 1).padStart(2, '0')}
++                </span>
++                <h3 className="font-display text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
++                  {point.title}
++                </h3>
++                <p className="max-w-xl text-sm leading-relaxed text-slate-500 sm:col-start-2 lg:col-start-3">
++                  {point.text}
++                </p>
+               </div>
+-              <h3 className="mt-3 text-base font-bold text-slate-900">{p.title}</h3>
+-              <p className="mt-2 text-sm leading-relaxed text-slate-500">{p.text}</p>
+-            </div>
++            </Reveal>
+           ))}
+-        </div>
++        </ol>
+ 
+-        <div className="mt-10">
++        <Reveal variant="up" delay={80}>
++          <p className="mt-12 font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
++            {t.closing}
++          </p>
++        </Reveal>
++
++        <Reveal variant="up" delay={140} className="mt-12 block">
+           <TrustBadges locale={locale} />
+-        </div>
++        </Reveal>
+       </div>
+     </section>
+   );
+diff --git a/components/i18n/LanguageSwitcher.tsx b/components/i18n/LanguageSwitcher.tsx
+index 77c4341..8fdafec 100644
+--- a/components/i18n/LanguageSwitcher.tsx
++++ b/components/i18n/LanguageSwitcher.tsx
+@@ -61,7 +61,7 @@ export function LanguageSwitcher({
+         aria-haspopup="menu"
+         aria-expanded={open}
+         aria-label={label}
+-        className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
++        className="lang-trigger flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+       >
+         <GlobeIcon className="h-4 w-4" />
+         <span>{localeShort[locale]}</span>
+diff --git a/components/layout/Footer.tsx b/components/layout/Footer.tsx
+index e704de5..f76f123 100644
+--- a/components/layout/Footer.tsx
++++ b/components/layout/Footer.tsx
+@@ -5,99 +5,161 @@ import type { Locale } from '@/i18n/config';
+ import { getDictionary } from '@/i18n/getDictionary';
+ import { format, localizedPath } from '@/i18n';
+ import { genericInquiryMessage, buildWhatsAppLink } from '@/lib/whatsapp';
+-import { PhoneIcon, MailIcon, MapPinIcon, WhatsAppIcon } from '@/components/ui/icons';
++import { Reveal } from '@/components/motion/Reveal';
++import {
++  PhoneIcon,
++  MailIcon,
++  MapPinIcon,
++  WhatsAppIcon,
++  ChevronRightIcon,
++} from '@/components/ui/icons';
+ 
+ /**
+- * Site footer with NAP (name, address, phone — consistent for local SEO),
+- * quick links, category links (internal linking for SEO), and legal links.
++ * Site footer — the last frame of the experience. Opens with one large
++ * statement and the WhatsApp CTA, then the practical layer: NAP (name,
++ * address, phone — kept consistent for local SEO), quick links, category links
++ * (internal linking), and legal.
+  */
+ export async function Footer({ locale }: { locale: Locale }) {
+   const dict = getDictionary(locale);
+   const year = new Date().getFullYear();
+   const categories = await getCategories();
+ 
++  const columns = [
++    {
++      heading: dict.footer.company,
++      links: [
++        { href: localizedPath(locale, '/cars'), label: dict.nav.fleet },
++        { href: localizedPath(locale, '/services'), label: dict.nav.services },
++        { href: localizedPath(locale, '/about'), label: dict.nav.about },
++        { href: localizedPath(locale, '/blog'), label: dict.nav.blog },
++        { href: localizedPath(locale, '/faq'), label: dict.nav.faq },
++        { href: localizedPath(locale, '/contact'), label: dict.nav.contact },
++      ],
++    },
++    {
++      heading: dict.footer.browseCars,
++      links: categories.map((cat) => ({
++        href: `${localizedPath(locale, '/cars')}?category=${cat}`,
++        label: dict.categoriesPlural[cat],
++      })),
++    },
++  ];
++
+   return (
+-    <footer className="mt-auto border-t border-slate-200 bg-slate-900 text-slate-300">
+-      <div className="container-page grid grid-cols-1 gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
++    <footer className="on-dark mt-auto bg-ink-950 text-slate-300">
++      {/* ---- Closing statement + primary CTA ---- */}
++      <div className="container-page border-b border-white/10 py-20 sm:py-24">
++        <Reveal variant="up">
++          <h2 className="display-lg max-w-3xl text-balance text-white">
++            {dict.footer.statement}
++          </h2>
++        </Reveal>
++        <Reveal variant="up" delay={120}>
++          <a
++            href={buildWhatsAppLink(genericInquiryMessage(dict.wa))}
++            target="_blank"
++            rel="noopener noreferrer"
++            className="btn-whatsapp group mt-8 px-7 py-4 text-base"
++          >
++            <WhatsAppIcon className="h-5 w-5" />
++            {dict.common.bookOnWhatsApp}
++            <ChevronRightIcon className="rtl-flip h-4 w-4 transition-transform duration-300 ease-cinematic group-hover:translate-x-1" />
++          </a>
++        </Reveal>
++      </div>
++
++      {/* ---- Practical layer ---- */}
++      <div className="container-page grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-4">
+         {/* Brand + NAP */}
+         <div>
+-          <div className="flex items-center gap-2 text-lg font-extrabold text-white">
+-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600">🚗</span>
++          <div className="flex items-center gap-2.5 font-display text-base font-bold uppercase tracking-[0.14em] text-white">
++            <span
++              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 ring-1 ring-inset ring-white/20"
++              aria-hidden="true"
++            >
++              🚗
++            </span>
+             {siteConfig.brand}
+           </div>
+-          <p className="mt-4 text-sm leading-relaxed text-slate-400">
++          <p className="mt-5 max-w-xs text-sm leading-relaxed text-slate-400">
+             {siteConfig.tagline[locale] ?? siteConfig.tagline.en}
+           </p>
+-          <address className="mt-5 space-y-2 text-sm not-italic">
+-            <p className="flex items-start gap-2">
+-              <MapPinIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary-400" />
++          <address className="mt-6 space-y-3 text-sm not-italic">
++            <p className="flex items-start gap-2.5">
++              <MapPinIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-white/35" />
+               <span>
+-                {siteConfig.address.street}, {siteConfig.address.city} {siteConfig.address.postalCode}, {siteConfig.address.country}
++                {siteConfig.address.street}, {siteConfig.address.city}{' '}
++                {siteConfig.address.postalCode}, {siteConfig.address.country}
+               </span>
+             </p>
+-            <p className="flex items-center gap-2">
+-              <PhoneIcon className="h-4 w-4 flex-shrink-0 text-primary-400" />
+-              <a href={`tel:${siteConfig.phone.replace(/\s/g, '')}`} className="hover:text-white">
++            <p className="flex items-center gap-2.5">
++              <PhoneIcon className="h-4 w-4 flex-shrink-0 text-white/35" />
++              <a
++                href={`tel:${siteConfig.phone.replace(/\s/g, '')}`}
++                className="link-underline hover:text-white"
++              >
+                 {siteConfig.phone}
+               </a>
+             </p>
+-            <p className="flex items-center gap-2">
+-              <MailIcon className="h-4 w-4 flex-shrink-0 text-primary-400" />
+-              <a href={`mailto:${siteConfig.email}`} className="hover:text-white">
++            <p className="flex items-center gap-2.5">
++              <MailIcon className="h-4 w-4 flex-shrink-0 text-white/35" />
++              <a href={`mailto:${siteConfig.email}`} className="link-underline hover:text-white">
+                 {siteConfig.email}
+               </a>
+             </p>
+           </address>
+         </div>
+ 
+-        {/* Company links */}
+-        <nav aria-label={dict.footer.company}>
+-          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">{dict.footer.company}</h2>
+-          <ul className="mt-4 space-y-2.5 text-sm">
+-            <li><Link href={localizedPath(locale, '/cars')} className="hover:text-white">{dict.nav.fleet}</Link></li>
+-            <li><Link href={localizedPath(locale, '/services')} className="hover:text-white">{dict.nav.services}</Link></li>
+-            <li><Link href={localizedPath(locale, '/about')} className="hover:text-white">{dict.nav.about}</Link></li>
+-            <li><Link href={localizedPath(locale, '/blog')} className="hover:text-white">{dict.nav.blog}</Link></li>
+-            <li><Link href={localizedPath(locale, '/faq')} className="hover:text-white">{dict.nav.faq}</Link></li>
+-            <li><Link href={localizedPath(locale, '/contact')} className="hover:text-white">{dict.nav.contact}</Link></li>
+-          </ul>
+-        </nav>
+-
+-        {/* Category links (internal linking for SEO) */}
+-        <nav aria-label={dict.footer.browseCars}>
+-          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">{dict.footer.browseCars}</h2>
+-          <ul className="mt-4 space-y-2.5 text-sm">
+-            {categories.map((cat) => (
+-              <li key={cat}>
+-                <Link href={`${localizedPath(locale, '/cars')}?category=${cat}`} className="hover:text-white">
+-                  {dict.categoriesPlural[cat]}
+-                </Link>
+-              </li>
+-            ))}
+-          </ul>
+-        </nav>
++        {/* Link columns */}
++        {columns.map((column) => (
++          <nav key={column.heading} aria-label={column.heading}>
++            <h2 className="text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-white/60">
++              {column.heading}
++            </h2>
++            <ul className="mt-5 space-y-3 text-sm">
++              {column.links.map((link) => (
++                <li key={link.href}>
++                  <Link href={link.href} className="link-underline hover:text-white">
++                    {link.label}
++                  </Link>
++                </li>
++              ))}
++            </ul>
++          </nav>
++        ))}
+ 
+         {/* Contact / legal */}
+         <div>
+-          <h2 className="text-sm font-semibold uppercase tracking-wider text-white">{dict.footer.getInTouch}</h2>
++          <h2 className="text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-white/60">
++            {dict.footer.getInTouch}
++          </h2>
+           <a
+             href={buildWhatsAppLink(genericInquiryMessage(dict.wa))}
+             target="_blank"
+             rel="noopener noreferrer"
+-            className="btn-whatsapp mt-4 w-full"
++            className="btn-whatsapp mt-5 w-full"
+           >
+             <WhatsAppIcon className="h-5 w-5" />
+             {dict.header.whatsappCta}
+           </a>
+-          <ul className="mt-6 space-y-2.5 text-sm">
+-            <li><Link href={localizedPath(locale, '/terms')} className="hover:text-white">{dict.footer.terms}</Link></li>
+-            <li><Link href={localizedPath(locale, '/privacy')} className="hover:text-white">{dict.footer.privacy}</Link></li>
++          <ul className="mt-7 space-y-3 text-sm">
++            <li>
++              <Link href={localizedPath(locale, '/terms')} className="link-underline hover:text-white">
++                {dict.footer.terms}
++              </Link>
++            </li>
++            <li>
++              <Link href={localizedPath(locale, '/privacy')} className="link-underline hover:text-white">
++                {dict.footer.privacy}
++              </Link>
++            </li>
+           </ul>
+         </div>
+       </div>
+ 
+-      <div className="border-t border-slate-800">
+-        <div className="container-page flex flex-col items-center justify-between gap-2 py-6 text-xs text-slate-500 sm:flex-row">
++      <div className="border-t border-white/10">
++        <div className="container-page flex flex-col items-center justify-between gap-2 py-7 text-xs text-slate-500 sm:flex-row">
+           <p>{format(dict.footer.rights, { year, brand: siteConfig.brand })}</p>
+           <p>{format(dict.footer.cityLine, { city: siteConfig.city, country: siteConfig.country })}</p>
+         </div>
+diff --git a/components/layout/Header.tsx b/components/layout/Header.tsx
+index 1944884..df1f9b4 100644
+--- a/components/layout/Header.tsx
++++ b/components/layout/Header.tsx
+@@ -1,118 +1,228 @@
+-'use client';
++"use client";
+ 
+-import { useState } from 'react';
+-import Link from 'next/link';
+-import { siteConfig } from '@/data/config';
+-import type { Locale } from '@/i18n/config';
+-import { getDictionary } from '@/i18n/getDictionary';
+-import { localizedPath } from '@/i18n';
+-import { genericInquiryMessage } from '@/lib/whatsapp';
+-import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
+-import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
+-import { PhoneIcon, MenuIcon, CloseIcon } from '@/components/ui/icons';
++import { useEffect, useState } from "react";
++import Link from "next/link";
++import { siteConfig } from "@/data/config";
++import type { Locale } from "@/i18n/config";
++import { getDictionary } from "@/i18n/getDictionary";
++import { localizedPath } from "@/i18n";
++import { genericInquiryMessage } from "@/lib/whatsapp";
++import { WhatsAppButton } from "@/components/booking/WhatsAppButton";
++import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
++import { Magnetic } from "@/components/motion/Magnetic";
++import {
++  PhoneIcon,
++  MenuIcon,
++  CloseIcon,
++  ChevronRightIcon,
++} from "@/components/ui/icons";
+ 
+ /**
+- * Sticky site header: logo, primary navigation, phone number, WhatsApp CTA, and
+- * the language switcher. Collapses into an accessible mobile menu on small
+- * screens. Uses logical properties (start/end) so it mirrors correctly in RTL.
++ * Sticky site header. Over a hero it starts fully transparent and integrated
++ * into the image; once the hero scrolls past (an IntersectionObserver on
++ * `#hero-sentinel`, so no scroll handler ever reads layout) it fades into a
++ * blurred, readable bar. Pages without a hero get the solid bar immediately.
++ * Mobile collapses into a full-screen menu with a staggered reveal.
++ *
++ * Uses logical properties (start/end) so it mirrors correctly in RTL.
+  */
+ export function Header({ locale }: { locale: Locale }) {
+   const dict = getDictionary(locale);
+   const [open, setOpen] = useState(false);
++  const [transparent, setTransparent] = useState(false);
++
++  // Transparent only while the hero sentinel is in view.
++  useEffect(() => {
++    const sentinel = document.getElementById("hero-sentinel");
++    if (!sentinel) return;
++
++    setTransparent(true);
++    const observer = new IntersectionObserver(
++      ([entry]) => setTransparent(entry.isIntersecting),
++      { rootMargin: "-20% 0px 0px 0px" },
++    );
++    observer.observe(sentinel);
++    return () => observer.disconnect();
++  }, []);
++
++  // Lock scrolling behind the mobile menu + close it on Escape.
++  useEffect(() => {
++    if (!open) return;
++    document.body.style.overflow = "hidden";
++    const onKey = (e: KeyboardEvent) => {
++      if (e.key === "Escape") setOpen(false);
++    };
++    window.addEventListener("keydown", onKey);
++    return () => {
++      document.body.style.overflow = "";
++      window.removeEventListener("keydown", onKey);
++    };
++  }, [open]);
+ 
+   const navLinks = [
+-    { href: localizedPath(locale, '/cars'), label: dict.nav.fleet },
+-    { href: localizedPath(locale, '/services'), label: dict.nav.services },
+-    { href: localizedPath(locale, '/about'), label: dict.nav.about },
+-    { href: localizedPath(locale, '/blog'), label: dict.nav.blog },
+-    { href: localizedPath(locale, '/faq'), label: dict.nav.faq },
+-    { href: localizedPath(locale, '/contact'), label: dict.nav.contact },
++    { href: localizedPath(locale, "/cars"), label: dict.nav.fleet },
++    { href: localizedPath(locale, "/services"), label: dict.nav.services },
++    { href: localizedPath(locale, "/about"), label: dict.nav.about },
++    { href: localizedPath(locale, "/blog"), label: dict.nav.blog },
++    { href: localizedPath(locale, "/faq"), label: dict.nav.faq },
++    { href: localizedPath(locale, "/contact"), label: dict.nav.contact },
+   ];
+ 
++  const light = transparent && !open;
++
+   return (
+-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+-      <div className="container-page flex h-[var(--header-height)] items-center justify-between gap-4">
+-        {/* Logo */}
+-        <Link
+-          href={localizedPath(locale, '/')}
+-          className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900"
+-          aria-label={`${siteConfig.brand} — ${dict.header.homeAria}`}
+-        >
+-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600 text-white">🚗</span>
+-          <span>{siteConfig.brand}</span>
+-        </Link>
++    <>
++      <header
++        className={`sticky top-0 z-50 transition-[background-color,border-color] duration-500 ease-cinematic ${
++          light
++            ? "on-dark border-b border-transparent bg-transparent"
++            : "border-b border-slate-200/80 bg-white/85 backdrop-blur-xl"
++        }`}
++      >
++        <div className="container-page flex h-[var(--header-height)] items-center justify-between gap-4">
++          {/* Logo */}
++          <Link
++            href={localizedPath(locale, "/")}
++            className={`flex items-center gap-2.5 font-display text-base font-bold uppercase tracking-[0.14em] transition-colors duration-500 ${
++              light ? "text-white" : "text-slate-900"
++            }`}
++            aria-label={`${siteConfig.brand} — ${dict.header.homeAria}`}
++          >
++            <span
++              className={`flex h-9 w-9 items-center justify-center rounded-full text-sm transition-colors duration-500 ${
++                light
++                  ? "bg-white/10 ring-1 ring-inset ring-white/25"
++                  : "bg-primary-600 text-white"
++              }`}
++              aria-hidden="true"
++            >
++              🚗
++            </span>
++            <span>{siteConfig.brand}</span>
++          </Link>
+ 
+-        {/* Desktop nav */}
+-        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
+-          {navLinks.map((link) => (
+-            <Link key={link.href} href={link.href} className="text-sm font-medium text-slate-600 transition-colors hover:text-primary-600">
+-              {link.label}
+-            </Link>
+-          ))}
+-        </nav>
++          {/* Desktop nav */}
++          <nav
++            className="hidden items-center gap-7 lg:flex"
++            aria-label="Primary"
++          >
++            {navLinks.map((link) => (
++              <Link
++                key={link.href}
++                href={link.href}
++                className={`link-underline text-[0.8rem] font-medium uppercase tracking-[0.1em] transition-colors duration-300 ${
++                  light
++                    ? "text-white/75 hover:text-white"
++                    : "text-slate-600 hover:text-slate-900"
++                }`}
++              >
++                {link.label}
++              </Link>
++            ))}
++          </nav>
+ 
+-        {/* Desktop actions */}
+-        <div className="hidden items-center gap-2 md:flex">
+-          <a href={`tel:${siteConfig.phone.replace(/\s/g, '')}`} className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-primary-600">
+-            <PhoneIcon className="h-4 w-4" />
+-            {siteConfig.phone}
+-          </a>
+-          <LanguageSwitcher locale={locale} label={dict.header.changeLanguage} />
+-          <WhatsAppButton
+-            message={genericInquiryMessage(dict.wa)}
+-            label={dict.header.whatsappCta}
+-            trackingName="header-cta"
+-            trackingLocation="header"
+-            className="btn-whatsapp !px-4 !py-2"
+-          />
+-        </div>
++          {/* Desktop actions */}
++          <div className="hidden items-center gap-3 lg:flex">
++            <a
++              href={`tel:${siteConfig.phone.replace(/\s/g, "")}`}
++              className={`flex items-center gap-1.5 text-sm font-semibold transition-colors duration-300 ${
++                light
++                  ? "text-white/80 hover:text-white"
++                  : "text-slate-700 hover:text-primary-600"
++              }`}
++            >
++              <PhoneIcon className="h-4 w-4" />
++              {siteConfig.phone}
++            </a>
++            <LanguageSwitcher
++              locale={locale}
++              label={dict.header.changeLanguage}
++            />
++            <Magnetic strength={5}>
++              <WhatsAppButton
++                message={genericInquiryMessage(dict.wa)}
++                label={dict.header.whatsappCta}
++                trackingName="header-cta"
++                trackingLocation="header"
++                className="btn-whatsapp !px-5 !py-2.5"
++              />
++            </Magnetic>
++          </div>
+ 
+-        {/* Mobile actions */}
+-        <div className="flex items-center gap-1 md:hidden">
+-          <LanguageSwitcher locale={locale} label={dict.header.changeLanguage} />
+-          <button
+-            type="button"
+-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+-            aria-expanded={open}
+-            aria-controls="mobile-menu"
+-            aria-label={open ? dict.header.closeMenu : dict.header.openMenu}
+-            onClick={() => setOpen((v) => !v)}
+-          >
+-            {open ? <CloseIcon className="h-6 w-6" /> : <MenuIcon className="h-6 w-6" />}
+-          </button>
++          {/* Mobile actions */}
++          <div className="flex items-center gap-1 lg:hidden">
++            <LanguageSwitcher
++              locale={locale}
++              label={dict.header.changeLanguage}
++            />
++            <button
++              type="button"
++              className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
++                light
++                  ? "text-white hover:bg-white/10"
++                  : "text-slate-800 hover:bg-slate-100"
++              }`}
++              aria-expanded={open}
++              aria-controls="mobile-menu"
++              aria-label={open ? dict.header.closeMenu : dict.header.openMenu}
++              onClick={() => setOpen((v) => !v)}
++            >
++              {open ? (
++                <CloseIcon className="h-6 w-6" />
++              ) : (
++                <MenuIcon className="h-6 w-6" />
++              )}
++            </button>
++          </div>
+         </div>
+-      </div>
++      </header>
+ 
+-      {/* Mobile menu */}
++      {/* Mobile menu — full-screen cinematic panel.
++          Rendered OUTSIDE <header>: the header's backdrop-blur creates a
++          containing block, which would collapse a fixed child to its height. */}
+       {open && (
+-        <div id="mobile-menu" className="animate-fade-in border-t border-slate-200 bg-white md:hidden">
+-          <nav className="container-page flex flex-col gap-1 py-4" aria-label="Mobile">
+-            {navLinks.map((link) => (
++        <div
++          id="mobile-menu"
++          className="on-dark fixed inset-x-0 bottom-0 top-[var(--header-height)] z-50 animate-overlay-in overflow-y-auto bg-ink-950/[0.98] backdrop-blur-xl lg:hidden"
++        >
++          <nav
++            className="container-page flex flex-col py-6"
++            aria-label="Mobile"
++          >
++            {navLinks.map((link, i) => (
+               <Link
+                 key={link.href}
+                 href={link.href}
+-                className="rounded-lg px-3 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50"
++                className="group flex items-center justify-between border-b border-white/10 py-4 font-display text-2xl font-semibold tracking-tight text-white"
++                style={{
++                  animation: `fade-in 0.5s cubic-bezier(0.16,1,0.3,1) ${60 + i * 45}ms both`,
++                }}
+                 onClick={() => setOpen(false)}
+               >
+                 {link.label}
++                <ChevronRightIcon className="rtl-flip h-5 w-5 text-white/30 transition-transform duration-300 group-hover:translate-x-1" />
+               </Link>
+             ))}
+-            <div className="mt-3 flex flex-col gap-3 border-t border-slate-100 pt-4">
+-              <a href={`tel:${siteConfig.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 px-3 text-sm font-semibold text-slate-700">
+-                <PhoneIcon className="h-4 w-4" />
+-                {siteConfig.phone}
+-              </a>
++
++            <div className="mt-8 flex flex-col gap-4">
+               <WhatsAppButton
+                 message={genericInquiryMessage(dict.wa)}
+-                label={dict.header.whatsappCta}
++                label={dict.common.bookOnWhatsApp}
+                 trackingName="header-cta"
+                 trackingLocation="mobile-menu"
+-                className="btn-whatsapp w-full"
++                className="btn-whatsapp w-full py-4 text-base"
+               />
++              <a
++                href={`tel:${siteConfig.phone.replace(/\s/g, "")}`}
++                className="flex items-center justify-center gap-2 text-sm font-semibold text-white/70"
++              >
++                <PhoneIcon className="h-4 w-4" />
++                {siteConfig.phone}
++              </a>
+             </div>
+           </nav>
+         </div>
+       )}
+-    </header>
++    </>
+   );
+ }
+diff --git a/components/layout/PageHero.tsx b/components/layout/PageHero.tsx
+new file mode 100644
+index 0000000..48043e3
+--- /dev/null
++++ b/components/layout/PageHero.tsx
+@@ -0,0 +1,75 @@
++import Image from 'next/image';
++import { Breadcrumbs, type Crumb } from '@/components/ui/Breadcrumbs';
++import { Reveal } from '@/components/motion/Reveal';
++import { ParallaxStage } from '@/components/motion/ParallaxStage';
++
++/**
++ * Shared cinematic page header for the inner pages (fleet, services, about,
++ * contact, FAQ, blog). It gives every route the same arrival moment as the
++ * homepage — dark stage, breadcrumbs, one confident H1 — so the site reads as
++ * a single brand rather than a homepage plus a set of documents.
++ *
++ * The `#hero-sentinel` inside makes the site header start transparent here too.
++ */
++export function PageHero({
++  crumbs,
++  eyebrow,
++  title,
++  subtitle,
++  image,
++  imageAlt = '',
++}: {
++  crumbs: Crumb[];
++  eyebrow?: string;
++  title: string;
++  subtitle?: string;
++  /** Optional background photo. Without one the stage stays a deep gradient. */
++  image?: string;
++  imageAlt?: string;
++}) {
++  return (
++    <section className="on-dark relative isolate -mt-[var(--header-height)] overflow-hidden bg-ink-950 text-white">
++      <span id="hero-sentinel" aria-hidden="true" className="absolute top-0 h-[40vh] w-px" />
++
++      <ParallaxStage className="absolute inset-0 -z-10">
++        {image && (
++          <div className="parallax-back absolute inset-0">
++            <Image
++              src={image}
++              alt={imageAlt}
++              fill
++              priority
++              sizes="100vw"
++              className="object-cover opacity-45"
++            />
++          </div>
++        )}
++        <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/85 to-ink-950/70" />
++        <div className="absolute inset-0 cine-bloom" />
++      </ParallaxStage>
++
++      <div className="container-page relative pb-14 pt-[calc(var(--header-height)+2rem)] sm:pb-16 sm:pt-[calc(var(--header-height)+3rem)]">
++        <Breadcrumbs items={crumbs} tone="dark" className="mb-8 py-0" />
++
++        {eyebrow && (
++          <Reveal variant="fade">
++            <p className="eyebrow-light">
++              <span className="h-px w-8 bg-white/40" aria-hidden="true" />
++              {eyebrow}
++            </p>
++          </Reveal>
++        )}
++
++        <Reveal variant="up" delay={80}>
++          <h1 className="display-lg mt-5 max-w-3xl text-balance text-white">{title}</h1>
++        </Reveal>
++
++        {subtitle && (
++          <Reveal variant="up" delay={180}>
++            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/60">{subtitle}</p>
++          </Reveal>
++        )}
++      </div>
++    </section>
++  );
++}
+diff --git a/components/motion/CinematicIntro.tsx b/components/motion/CinematicIntro.tsx
+new file mode 100644
+index 0000000..a8638f6
+--- /dev/null
++++ b/components/motion/CinematicIntro.tsx
+@@ -0,0 +1,55 @@
++'use client';
++
++import { useEffect, useState } from 'react';
++
++/**
++ * =============================================================================
++ * CINEMATIC PAGE INTRO
++ * =============================================================================
++ * A ~900ms brand curtain that lifts away like the opening frame of a car
++ * commercial: brand mark fades in, a thin line draws under it, the panel
++ * lifts. Deliberately short — the page underneath is already rendered and
++ * interactive, so nobody ever waits.
++ *
++ * It is shown once per browser session (sessionStorage), skipped entirely for
++ * `prefers-reduced-motion` users, and marked aria-hidden + pointer-events-none
++ * so it never traps focus or blocks a click.
++ * =============================================================================
++ */
++export function CinematicIntro({ brand }: { brand: string }) {
++  const [play, setPlay] = useState(false);
++
++  useEffect(() => {
++    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
++    if (reduced) return;
++
++    let alreadySeen = false;
++    try {
++      alreadySeen = sessionStorage.getItem('intro-played') === '1';
++      sessionStorage.setItem('intro-played', '1');
++    } catch {
++      // Private mode / storage disabled — just play it.
++    }
++    if (alreadySeen) return;
++
++    setPlay(true);
++    const timer = setTimeout(() => setPlay(false), 1000);
++    return () => clearTimeout(timer);
++  }, []);
++
++  if (!play) return null;
++
++  return (
++    <div
++      aria-hidden="true"
++      className="intro-curtain pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-ink-950"
++    >
++      <div className="flex flex-col items-center gap-4">
++        <span className="intro-mark font-display text-sm font-semibold uppercase tracking-[0.45em] text-white sm:text-base">
++          {brand}
++        </span>
++        <span className="intro-line h-px w-24 origin-left bg-white/40 sm:w-40" />
++      </div>
++    </div>
++  );
++}
+diff --git a/components/motion/Magnetic.tsx b/components/motion/Magnetic.tsx
+new file mode 100644
+index 0000000..30c0895
+--- /dev/null
++++ b/components/motion/Magnetic.tsx
+@@ -0,0 +1,56 @@
++'use client';
++
++import { useRef, type ReactNode } from 'react';
++
++/**
++ * =============================================================================
++ * MAGNETIC HOVER
++ * =============================================================================
++ * Gives a CTA a subtle "pull" towards the cursor — the small premium detail
++ * that makes a button feel physical rather than flat. Desktop only: the effect
++ * is skipped on coarse pointers (touch) and for reduced-motion users, and it
++ * only ever writes a transform, so it can't shift layout.
++ * =============================================================================
++ */
++export function Magnetic({
++  children,
++  className = '',
++  /** Maximum travel in pixels. Keep it small — this should be felt, not seen. */
++  strength = 8,
++}: {
++  children: ReactNode;
++  className?: string;
++  strength?: number;
++}) {
++  const ref = useRef<HTMLSpanElement>(null);
++
++  const enabled = () =>
++    typeof window !== 'undefined' &&
++    window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
++    !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
++
++  const handleMove = (event: React.MouseEvent<HTMLSpanElement>) => {
++    const node = ref.current;
++    if (!node || !enabled()) return;
++    const rect = node.getBoundingClientRect();
++    const x = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
++    const y = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
++    node.style.transform = `translate3d(${x * strength}px, ${y * strength}px, 0)`;
++  };
++
++  const reset = () => {
++    const node = ref.current;
++    if (node) node.style.transform = 'translate3d(0, 0, 0)';
++  };
++
++  return (
++    <span
++      ref={ref}
++      onMouseMove={handleMove}
++      onMouseLeave={reset}
++      className={`inline-block transition-transform duration-500 ease-cinematic ${className}`}
++    >
++      {children}
++    </span>
++  );
++}
+diff --git a/components/motion/ParallaxStage.tsx b/components/motion/ParallaxStage.tsx
+new file mode 100644
+index 0000000..5309843
+--- /dev/null
++++ b/components/motion/ParallaxStage.tsx
+@@ -0,0 +1,84 @@
++'use client';
++
++import { useEffect, useRef, type ReactNode } from 'react';
++
++/**
++ * =============================================================================
++ * PARALLAX STAGE
++ * =============================================================================
++ * Publishes two normalized values as CSS custom properties on its root:
++ *
++ *   --mx / --my : pointer position, -1 → 1 (desktop pointers only)
++ *   --sy        : how far the stage has been scrolled past, 0 → 1
++ *
++ * Children then consume them in pure CSS (see `.parallax-back` /
++ * `.parallax-front` in globals.css), which keeps every frame on the
++ * compositor — we never touch layout properties or re-render React on scroll.
++ * =============================================================================
++ */
++export function ParallaxStage({
++  children,
++  className = '',
++}: {
++  children: ReactNode;
++  className?: string;
++}) {
++  const ref = useRef<HTMLDivElement>(null);
++
++  useEffect(() => {
++    const node = ref.current;
++    if (!node) return;
++    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
++
++    let frame = 0;
++    const target = { mx: 0, my: 0 };
++
++    const apply = () => {
++      frame = 0;
++      node.style.setProperty('--mx', target.mx.toFixed(3));
++      node.style.setProperty('--my', target.my.toFixed(3));
++    };
++
++    const schedule = () => {
++      if (!frame) frame = requestAnimationFrame(apply);
++    };
++
++    const onPointerMove = (event: PointerEvent) => {
++      if (event.pointerType !== 'mouse') return;
++      const rect = node.getBoundingClientRect();
++      target.mx = (event.clientX - rect.left) / rect.width - 0.5;
++      target.my = (event.clientY - rect.top) / rect.height - 0.5;
++      schedule();
++    };
++
++    let scrollFrame = 0;
++    const onScroll = () => {
++      if (scrollFrame) return;
++      scrollFrame = requestAnimationFrame(() => {
++        scrollFrame = 0;
++        const rect = node.getBoundingClientRect();
++        const progress = Math.min(Math.max(-rect.top / (rect.height || 1), 0), 1);
++        node.style.setProperty('--sy', progress.toFixed(3));
++      });
++    };
++
++    onScroll();
++    window.addEventListener('pointermove', onPointerMove, { passive: true });
++    window.addEventListener('scroll', onScroll, { passive: true });
++    window.addEventListener('resize', onScroll, { passive: true });
++
++    return () => {
++      window.removeEventListener('pointermove', onPointerMove);
++      window.removeEventListener('scroll', onScroll);
++      window.removeEventListener('resize', onScroll);
++      if (frame) cancelAnimationFrame(frame);
++      if (scrollFrame) cancelAnimationFrame(scrollFrame);
++    };
++  }, []);
++
++  return (
++    <div ref={ref} className={className}>
++      {children}
++    </div>
++  );
++}
+diff --git a/components/motion/Reveal.tsx b/components/motion/Reveal.tsx
+new file mode 100644
+index 0000000..9475400
+--- /dev/null
++++ b/components/motion/Reveal.tsx
+@@ -0,0 +1,95 @@
++'use client';
++
++import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
++
++/**
++ * =============================================================================
++ * SCROLL REVEAL
++ * =============================================================================
++ * Wraps any block of content and fades/slides/masks it into view the first
++ * time it enters the viewport. The animation itself lives in globals.css and
++ * only touches opacity / transform / clip-path, so it runs on the compositor
++ * and never causes layout shift.
++ *
++ *   <Reveal variant="up" delay={120}>…</Reveal>
++ *
++ * Accessibility: users with `prefers-reduced-motion: reduce` see the content
++ * immediately (globals.css force-resets the hidden state), and the content is
++ * always present in the DOM — nothing is hidden from screen readers or crawlers.
++ * =============================================================================
++ */
++export type RevealVariant = 'up' | 'fade' | 'scale' | 'mask' | 'side';
++
++interface RevealProps {
++  children: ReactNode;
++  /** Motion style. `fade` is a pure opacity reveal. */
++  variant?: RevealVariant;
++  /** Stagger delay in milliseconds. */
++  delay?: number;
++  /** Transition duration in milliseconds. */
++  duration?: number;
++  /** Render as a different element (default: div). */
++  as?: ElementType;
++  className?: string;
++  /** How much of the element must be visible before revealing (0–1). */
++  threshold?: number;
++}
++
++export function Reveal({
++  children,
++  variant = 'up',
++  delay = 0,
++  duration = 900,
++  as: Tag = 'div',
++  className = '',
++  threshold = 0.15,
++}: RevealProps) {
++  const ref = useRef<HTMLElement>(null);
++  const [revealed, setRevealed] = useState(false);
++
++  useEffect(() => {
++    const node = ref.current;
++    if (!node) return;
++
++    // No IntersectionObserver (very old browsers) → show immediately.
++    if (typeof IntersectionObserver === 'undefined') {
++      setRevealed(true);
++      return;
++    }
++
++    const observer = new IntersectionObserver(
++      (entries) => {
++        for (const entry of entries) {
++          if (entry.isIntersecting) {
++            setRevealed(true);
++            observer.disconnect();
++          }
++        }
++      },
++      { threshold, rootMargin: '0px 0px -8% 0px' },
++    );
++
++    observer.observe(node);
++    return () => observer.disconnect();
++  }, [threshold]);
++
++  return (
++    <Tag
++      ref={ref}
++      data-reveal={variant}
++      data-revealed={revealed ? 'true' : 'false'}
++      className={className}
++      style={
++        {
++          '--reveal-delay': `${delay}ms`,
++          '--reveal-duration': `${duration}ms`,
++        } as React.CSSProperties
++      }
++    >
++      {/* The clip lives on an inner wrapper, never on the observed element:
++          a clipped element reports an empty intersection rect, so the
++          observer would never fire and the content would stay hidden. */}
++      {variant === 'mask' ? <div className="reveal-mask-inner">{children}</div> : children}
++    </Tag>
++  );
++}
+diff --git a/components/ui/Accordion.tsx b/components/ui/Accordion.tsx
+index 6874f4d..646ccae 100644
+--- a/components/ui/Accordion.tsx
++++ b/components/ui/Accordion.tsx
+@@ -15,7 +15,7 @@ export function Accordion({ items, locale }: { items: FaqItem[]; locale: Locale
+   const [openIndex, setOpenIndex] = useState<number | null>(0);
+ 
+   return (
+-    <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
++    <div className="border-t border-slate-200">
+       {items.map((item, i) => (
+         <AccordionRow
+           key={i}
+@@ -44,7 +44,7 @@ function AccordionRow({
+   const buttonId = useId();
+ 
+   return (
+-    <div>
++    <div className="border-b border-slate-200">
+       <h3>
+         <button
+           type="button"
+@@ -52,11 +52,11 @@ function AccordionRow({
+           aria-expanded={isOpen}
+           aria-controls={panelId}
+           onClick={onToggle}
+-          className="flex w-full items-center justify-between gap-4 px-5 py-4 text-start text-base font-semibold text-slate-900 hover:bg-slate-50"
++          className="group flex w-full items-center justify-between gap-6 py-5 text-start font-display text-base font-semibold tracking-tight text-slate-900 transition-colors duration-300 hover:text-primary-600 sm:text-lg"
+         >
+           <span>{question}</span>
+           <ChevronDownIcon
+-            className={`h-5 w-5 flex-shrink-0 text-primary-600 transition-transform duration-200 ${
++            className={`h-5 w-5 flex-shrink-0 text-slate-400 transition-transform duration-500 ease-cinematic group-hover:text-primary-600 ${
+               isOpen ? 'rotate-180' : ''
+             }`}
+           />
+@@ -67,7 +67,7 @@ function AccordionRow({
+         role="region"
+         aria-labelledby={buttonId}
+         hidden={!isOpen}
+-        className="px-5 pb-5 text-sm leading-relaxed text-slate-600"
++        className="max-w-2xl pb-6 text-sm leading-relaxed text-slate-500"
+       >
+         {answer}
+       </div>
+diff --git a/components/ui/Breadcrumbs.tsx b/components/ui/Breadcrumbs.tsx
+index abc09bc..3b01e50 100644
+--- a/components/ui/Breadcrumbs.tsx
++++ b/components/ui/Breadcrumbs.tsx
+@@ -13,7 +13,17 @@ export interface Crumb {
+  * Accessible breadcrumb trail with BreadcrumbList structured data.
+  * Always include "Home" as the first crumb.
+  */
+-export function Breadcrumbs({ items }: { items: Crumb[] }) {
++export function Breadcrumbs({
++  items,
++  tone = 'light',
++  className = '',
++}: {
++  items: Crumb[];
++  /** `dark` = rendered on a dark cinematic band (PageHero). */
++  tone?: 'light' | 'dark';
++  className?: string;
++}) {
++  const dark = tone === 'dark';
+   // Build the schema from crumbs that have a path (plus the current page).
+   const schemaCrumbs = items.map((c) => ({
+     name: c.name,
+@@ -21,27 +31,36 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
+   }));
+ 
+   return (
+-    <nav aria-label="Breadcrumb" className="container-page py-4">
++    <nav aria-label="Breadcrumb" className={`container-page py-4 ${className}`}>
+       <JsonLd data={breadcrumbSchema(schemaCrumbs)} />
+-      <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
++      <ol
++        className={`flex flex-wrap items-center gap-1.5 text-xs uppercase tracking-[0.12em] ${
++          dark ? 'text-white/60' : 'text-slate-500'
++        }`}
++      >
+         {items.map((item, i) => {
+           const isLast = i === items.length - 1;
+           return (
+             <li key={i} className="flex items-center gap-1.5">
+               {item.href && !isLast ? (
+-                <Link href={item.href} className="hover:text-primary-600">
++                <Link
++                  href={item.href}
++                  className={`link-underline ${dark ? 'hover:text-white' : 'hover:text-primary-600'}`}
++                >
+                   {item.name}
+                 </Link>
+               ) : (
+                 <span
+-                  className={isLast ? 'font-medium text-slate-700' : ''}
++                  className={isLast ? (dark ? 'font-medium text-white' : 'font-medium text-slate-700') : ''}
+                   aria-current={isLast ? 'page' : undefined}
+                 >
+                   {item.name}
+                 </span>
+               )}
+               {!isLast && (
+-                <ChevronRightIcon className="h-4 w-4 text-slate-300 rtl:rotate-180" />
++                <ChevronRightIcon
++                  className={`h-3.5 w-3.5 rtl:rotate-180 ${dark ? 'text-white/25' : 'text-slate-300'}`}
++                />
+               )}
+             </li>
+           );
+diff --git a/components/ui/TrustBadges.tsx b/components/ui/TrustBadges.tsx
+index a4a27e5..185e09f 100644
+--- a/components/ui/TrustBadges.tsx
++++ b/components/ui/TrustBadges.tsx
+@@ -16,15 +16,13 @@ export function TrustBadges({ locale }: { locale: Locale }) {
+   ];
+ 
+   return (
+-    <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
++    <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+       {badges.map((badge) => (
+         <li
+           key={badge.title}
+-          className="flex flex-col items-center gap-2 rounded-xl border border-slate-100 bg-white p-5 text-center shadow-sm"
++          className="group flex flex-col gap-3 bg-white p-6 transition-colors duration-500 ease-cinematic hover:bg-bone-50"
+         >
+-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-50 text-primary-600">
+-            <badge.icon className="h-6 w-6" />
+-          </span>
++          <badge.icon className="h-6 w-6 text-primary-600 transition-transform duration-500 ease-cinematic group-hover:-translate-y-0.5" />
+           <h3 className="text-sm font-semibold text-slate-900">{badge.title}</h3>
+           <p className="text-xs leading-relaxed text-slate-500">{badge.description}</p>
+         </li>
+diff --git a/i18n/dictionaries/ar.ts b/i18n/dictionaries/ar.ts
+index a32dd51..b444abe 100644
+--- a/i18n/dictionaries/ar.ts
++++ b/i18n/dictionaries/ar.ts
+@@ -69,6 +69,25 @@ export const ar: Dictionary = {
+     bullet1: 'تأمين شامل مضمَّن',
+     bullet2: 'إلغاء مجاني',
+     bullet3: 'دعم على مدار الساعة',
++    exploreFleet: 'استكشف الأسطول',
++    scroll: 'مرّر',
++    statFleetLabel: 'الأسطول',
++    statFleetValue: '{count} سيارة',
++    statFromLabel: 'ابتداءً من',
++    statDeliveryLabel: 'التوصيل',
++    statDeliveryValue: 'المطار والفندق',
++    quickBookTitle: 'ابدأ حجزك',
++    quickBookNote: 'تكمل الحجز عبر محادثة واتساب — بلا حساب ولا دفع إلكتروني.',
++  },
++  showcase: {
++    eyebrow: 'الأسطول',
++    heading: 'اختر السيارة التي تريد قيادتها',
++    subtitle:
++      'كل سيارة حديثة ومؤمَّنة بالكامل وجاهزة اليوم. اختر سيارة لمشاهدتها بالحجم الكامل.',
++    selectAria: 'اختر سيارة لعرضها',
++    previous: 'السيارة السابقة',
++    next: 'السيارة التالية',
++    viewAll: 'عرض الأسطول كاملاً',
+   },
+   quickBook: {
+     ariaLabel: 'بحث الحجز السريع',
+@@ -85,6 +104,8 @@ export const ar: Dictionary = {
+     subtitle: 'أكثر سياراتنا رواجًا، جاهزة للحجز عبر واتساب.',
+   },
+   why: {
++    eyebrow: 'لماذا {brand}',
++    closing: 'خمس دقائق من الرسالة إلى المفاتيح.',
+     heading: 'لماذا تستأجر مع {brand}؟',
+     subtitle:
+       'نجعل تأجير السيارات في {city} بسيطًا وشفافًا وسريعًا — كما ينبغي أن يكون.',
+@@ -112,6 +133,7 @@ export const ar: Dictionary = {
+     noFeesDesc: 'السعر الذي تراه هو السعر الذي تدفعه.',
+   },
+   testimonials: {
++    eyebrow: 'بكلماتهم',
+     heading: 'ماذا يقول عملاؤنا',
+     reviews: 'تقييمات',
+     rented: 'استأجر',
+@@ -120,17 +142,23 @@ export const ar: Dictionary = {
+     review: 'تقييم',
+   },
+   faqSection: {
++    eyebrow: 'من المفيد معرفته',
+     heading: 'الأسئلة الشائعة',
+     subtitle: 'كل ما تحتاج معرفته قبل الحجز.',
+     still: 'ما زالت لديك أسئلة؟',
+     seeAll: 'عرض كل الأسئلة',
+   },
+   finalCta: {
++    eyebrow: 'ابدأ من هنا',
++    statement: 'رحلتك القادمة تبدأ من هنا.',
++    note: 'ستكمل الحجز في محادثة واتساب مع فريقنا.',
+     heading: 'مستعد للانطلاق؟',
+     subtitle:
+       'راسِلنا عبر واتساب وسنجهّز سيارتك — في المطار أو فندقك أو أي مكان في {city}.',
+   },
+   footer: {
++    statement: 'رحلتك القادمة تبدأ من هنا.',
++    backToTop: 'العودة إلى الأعلى',
+     company: 'الشركة',
+     browseCars: 'تصفّح السيارات',
+     getInTouch: 'تواصل معنا',
+@@ -210,6 +238,9 @@ export const ar: Dictionary = {
+     datesAvailable: 'متوفّرة لتواريخك ✓',
+     datesUnavailable: 'عذرًا — هذه السيارة محجوزة بالفعل في تلك التواريخ.',
+     nextAvailable: 'أقرب توفّر ابتداءً من {date}.',
++    intro: 'خطوتان: أرسل بياناتك، ثم أكمل الحجز في واتساب.',
++    whatsappNote: 'بلا حساب ولا دفع إلكتروني — تؤكد الحجز مباشرة في المحادثة.',
++    yourCar: 'سيارتك',
+   },
+   contact: {
+     title: 'تواصل مع {brand}',
+diff --git a/i18n/dictionaries/en.ts b/i18n/dictionaries/en.ts
+index 4eea6cd..1a92697 100644
+--- a/i18n/dictionaries/en.ts
++++ b/i18n/dictionaries/en.ts
+@@ -73,6 +73,25 @@ export const en = {
+     bullet1: 'Full insurance included',
+     bullet2: 'Free cancellation',
+     bullet3: '24/7 support',
++    exploreFleet: 'Explore the fleet',
++    scroll: 'Scroll',
++    statFleetLabel: 'Fleet',
++    statFleetValue: '{count} vehicles',
++    statFromLabel: 'From',
++    statDeliveryLabel: 'Delivery',
++    statDeliveryValue: 'Airport & hotel',
++    quickBookTitle: 'Start your reservation',
++    quickBookNote: 'It continues in a WhatsApp chat — no account, no online payment.',
++  },
++  showcase: {
++    eyebrow: 'The fleet',
++    heading: 'Pick the one you want to drive',
++    subtitle:
++      'Every vehicle is recent, fully insured and ready today. Select a car to see it in full.',
++    selectAria: 'Select a vehicle to preview',
++    previous: 'Previous vehicle',
++    next: 'Next vehicle',
++    viewAll: 'See the whole fleet',
+   },
+   quickBook: {
+     ariaLabel: 'Quick booking search',
+@@ -89,6 +108,8 @@ export const en = {
+     subtitle: 'Our most popular vehicles, ready to book on WhatsApp.',
+   },
+   why: {
++    eyebrow: 'Why {brand}',
++    closing: 'Five minutes from message to keys.',
+     heading: 'Why rent with {brand}?',
+     subtitle:
+       'We make renting a car in {city} simple, transparent, and fast — the way it should be.',
+@@ -116,6 +137,7 @@ export const en = {
+     noFeesDesc: 'The price you see is the price you pay.',
+   },
+   testimonials: {
++    eyebrow: 'In their words',
+     heading: 'What our customers say',
+     reviews: 'reviews',
+     rented: 'Rented',
+@@ -124,17 +146,23 @@ export const en = {
+     review: 'Review',
+   },
+   faqSection: {
++    eyebrow: 'Good to know',
+     heading: 'Frequently asked questions',
+     subtitle: 'Everything you need to know before you book.',
+     still: 'Still have questions?',
+     seeAll: 'See all FAQs',
+   },
+   finalCta: {
++    eyebrow: 'Start here',
++    statement: 'Your next journey starts here.',
++    note: 'You will continue in a WhatsApp chat with our team.',
+     heading: 'Ready to hit the road?',
+     subtitle:
+       "Message us on WhatsApp and we'll have your car ready — at the airport, your hotel, or anywhere in {city}.",
+   },
+   footer: {
++    statement: 'Your next journey starts here.',
++    backToTop: 'Back to top',
+     company: 'Company',
+     browseCars: 'Browse Cars',
+     getInTouch: 'Get in touch',
+@@ -214,6 +242,9 @@ export const en = {
+     datesAvailable: 'Available for your dates ✓',
+     datesUnavailable: 'Sorry — this car is already booked for those dates.',
+     nextAvailable: 'Next available from {date}.',
++    intro: 'Two steps: send your details, then finish the booking in WhatsApp.',
++    whatsappNote: 'No account, no online payment — you confirm directly in the chat.',
++    yourCar: 'Your car',
+   },
+   contact: {
+     title: 'Contact {brand}',
+diff --git a/i18n/dictionaries/fr.ts b/i18n/dictionaries/fr.ts
+index d5db573..026c6aa 100644
+--- a/i18n/dictionaries/fr.ts
++++ b/i18n/dictionaries/fr.ts
+@@ -69,6 +69,26 @@ export const fr: Dictionary = {
+     bullet1: 'Assurance tous risques incluse',
+     bullet2: 'Annulation gratuite',
+     bullet3: 'Assistance 24/7',
++    exploreFleet: 'Découvrir la flotte',
++    scroll: 'Défiler',
++    statFleetLabel: 'Flotte',
++    statFleetValue: '{count} véhicules',
++    statFromLabel: 'À partir de',
++    statDeliveryLabel: 'Livraison',
++    statDeliveryValue: 'Aéroport & hôtel',
++    quickBookTitle: 'Commencez votre réservation',
++    quickBookNote:
++      'La suite se passe sur WhatsApp — sans compte ni paiement en ligne.',
++  },
++  showcase: {
++    eyebrow: 'La flotte',
++    heading: 'Choisissez la voiture que vous voulez conduire',
++    subtitle:
++      'Chaque véhicule est récent, entièrement assuré et disponible dès aujourd’hui. Sélectionnez une voiture pour la voir en grand.',
++    selectAria: 'Sélectionner un véhicule à afficher',
++    previous: 'Véhicule précédent',
++    next: 'Véhicule suivant',
++    viewAll: 'Voir toute la flotte',
+   },
+   quickBook: {
+     ariaLabel: 'Recherche de réservation rapide',
+@@ -85,6 +105,8 @@ export const fr: Dictionary = {
+     subtitle: 'Nos véhicules les plus populaires, réservables sur WhatsApp.',
+   },
+   why: {
++    eyebrow: 'Pourquoi {brand}',
++    closing: 'Cinq minutes entre le message et les clés.',
+     heading: 'Pourquoi louer chez {brand} ?',
+     subtitle:
+       'Nous rendons la location de voiture à {city} simple, transparente et rapide — comme elle devrait l’être.',
+@@ -112,6 +134,7 @@ export const fr: Dictionary = {
+     noFeesDesc: 'Le prix que vous voyez est le prix que vous payez.',
+   },
+   testimonials: {
++    eyebrow: 'Leurs mots',
+     heading: 'Ce que disent nos clients',
+     reviews: 'avis',
+     rented: 'Loué',
+@@ -120,17 +143,23 @@ export const fr: Dictionary = {
+     review: 'Avis',
+   },
+   faqSection: {
++    eyebrow: 'Bon à savoir',
+     heading: 'Questions fréquentes',
+     subtitle: 'Tout ce que vous devez savoir avant de réserver.',
+     still: 'D’autres questions ?',
+     seeAll: 'Voir toutes les FAQ',
+   },
+   finalCta: {
++    eyebrow: 'C’est parti',
++    statement: 'Votre prochain voyage commence ici.',
++    note: 'Vous poursuivrez dans une conversation WhatsApp avec notre équipe.',
+     heading: 'Prêt à prendre la route ?',
+     subtitle:
+       'Écrivez-nous sur WhatsApp et nous préparerons votre voiture — à l’aéroport, à votre hôtel ou partout à {city}.',
+   },
+   footer: {
++    statement: 'Votre prochain voyage commence ici.',
++    backToTop: 'Retour en haut',
+     company: 'Entreprise',
+     browseCars: 'Voir les voitures',
+     getInTouch: 'Nous contacter',
+@@ -210,6 +239,11 @@ export const fr: Dictionary = {
+     datesAvailable: 'Disponible pour vos dates ✓',
+     datesUnavailable: 'Désolé — cette voiture est déjà réservée à ces dates.',
+     nextAvailable: 'Prochaine disponibilité à partir du {date}.',
++    intro:
++      'Deux étapes : envoyez vos informations, puis finalisez la réservation sur WhatsApp.',
++    whatsappNote:
++      'Sans compte ni paiement en ligne — vous confirmez directement dans la conversation.',
++    yourCar: 'Votre voiture',
+   },
+   contact: {
+     title: 'Contacter {brand}',
+diff --git a/tailwind.config.ts b/tailwind.config.ts
+index 67c7d36..91f0146 100644
+--- a/tailwind.config.ts
++++ b/tailwind.config.ts
+@@ -9,7 +9,8 @@ import type { Config } from 'tailwindcss';
+  * tokens, so a single edit here restyles the entire website.
+  *
+  * The `primary` scale is your main brand color (default: a trustworthy blue).
+- * The `accent` scale is the WhatsApp-green used for booking CTAs.
++ * The `ink` scale is the deep cinematic dark used for immersive sections.
++ * The `whatsapp` scale is the WhatsApp-green used for booking CTAs.
+  * -----------------------------------------------------------------------------
+  */
+ const config: Config = {
+@@ -34,6 +35,21 @@ const config: Config = {
+           900: '#1e3a8a',
+           950: '#172554',
+         },
++        // Deep cinematic darks — the "studio floor" of the site.
++        ink: {
++          950: '#050607',
++          900: '#0a0c0f',
++          800: '#101318',
++          700: '#181c23',
++          600: '#232830',
++          500: '#343a45',
++        },
++        // Warm off-white used for the light editorial sections.
++        bone: {
++          50: '#faf9f7',
++          100: '#f4f2ee',
++          200: '#e8e5df',
++        },
+         // WhatsApp brand green — used for all booking CTAs.
+         whatsapp: {
+           light: '#25D366',
+@@ -43,6 +59,11 @@ const config: Config = {
+       },
+       fontFamily: {
+         sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
++        display: ['var(--font-display)', 'var(--font-inter)', 'system-ui', 'sans-serif'],
++      },
++      transitionTimingFunction: {
++        // Slow, expensive-feeling cinematic easing.
++        cinematic: 'cubic-bezier(0.16, 1, 0.3, 1)',
+       },
+       keyframes: {
+         'pulse-ring': {
+@@ -57,11 +78,40 @@ const config: Config = {
+         shimmer: {
+           '100%': { transform: 'translateX(100%)' },
+         },
++        /** Slow cinematic push-in on hero imagery. */
++        'slow-zoom': {
++          '0%': { transform: 'scale(1.08)' },
++          '100%': { transform: 'scale(1)' },
++        },
++        /** Scroll indicator line travelling downwards. */
++        'scroll-hint': {
++          '0%': { transform: 'scaleY(0)', transformOrigin: 'top' },
++          '45%': { transform: 'scaleY(1)', transformOrigin: 'top' },
++          '55%': { transform: 'scaleY(1)', transformOrigin: 'bottom' },
++          '100%': { transform: 'scaleY(0)', transformOrigin: 'bottom' },
++        },
++        'modal-in': {
++          '0%': { opacity: '0', transform: 'translateY(24px) scale(0.98)' },
++          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
++        },
++        'sheet-in': {
++          '0%': { transform: 'translateY(100%)' },
++          '100%': { transform: 'translateY(0)' },
++        },
++        'overlay-in': {
++          '0%': { opacity: '0' },
++          '100%': { opacity: '1' },
++        },
+       },
+       animation: {
+-        'pulse-ring': 'pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
++        'pulse-ring': 'pulse-ring 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+         'fade-in': 'fade-in 0.4s ease-out',
+         shimmer: 'shimmer 1.5s infinite',
++        'slow-zoom': 'slow-zoom 2.6s cubic-bezier(0.16, 1, 0.3, 1) both',
++        'scroll-hint': 'scroll-hint 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite',
++        'modal-in': 'modal-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both',
++        'sheet-in': 'sheet-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
++        'overlay-in': 'overlay-in 0.3s ease-out both',
+       },
+     },
+   },
+-- 
+2.43.0
+

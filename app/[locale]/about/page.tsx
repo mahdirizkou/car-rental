@@ -7,7 +7,7 @@ import { format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { averageRating, reviewCount, hasReviews } from '@/data/reviews';
 import { getAllCars } from '@/lib/cars';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/layout/PageHero';
 import { TrustBadges } from '@/components/ui/TrustBadges';
 import { FinalCta } from '@/components/home/FinalCta';
 
@@ -38,18 +38,18 @@ export default async function AboutPage({ params }: { params: { locale: Locale }
 
   return (
     <>
-      <Breadcrumbs
-        items={[
+      <PageHero
+        crumbs={[
           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
           { name: dict.breadcrumb.about },
         ]}
+        title={format(t.title, vars)}
       />
 
-      <section className="container-page pb-8">
+      <section className="container-page py-14 sm:py-16">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{format(t.title, vars)}</h1>
-            <div className="mt-5 space-y-4 leading-relaxed text-slate-600">
+            <div className="space-y-4 leading-relaxed text-slate-600">
               <p>{format(t.p1, vars)}</p>
               <p>{format(t.p2, vars)}</p>
               <p>{format(t.p3, vars)}</p>
@@ -68,14 +68,18 @@ export default async function AboutPage({ params }: { params: { locale: Locale }
         </div>
 
         {/* Stats */}
-        <div className="mt-14 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="mt-16 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-4">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-sm">
-              <p className="text-3xl font-extrabold text-primary-600">{s.value}</p>
-              <p className="mt-1 text-sm text-slate-500">{s.label}</p>
+            <div key={s.label} className="bg-white p-6">
+              <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                {s.label}
+              </dt>
+              <dd className="mt-2 font-display text-3xl font-bold tabular-nums text-slate-900">
+                {s.value}
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
 
         {/* Values / trust */}
         <div className="mt-14">

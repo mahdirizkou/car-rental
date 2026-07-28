@@ -15,7 +15,7 @@ export function Accordion({ items, locale }: { items: FaqItem[]; locale: Locale 
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+    <div className="border-t border-slate-200">
       {items.map((item, i) => (
         <AccordionRow
           key={i}
@@ -44,7 +44,7 @@ function AccordionRow({
   const buttonId = useId();
 
   return (
-    <div>
+    <div className="border-b border-slate-200">
       <h3>
         <button
           type="button"
@@ -52,11 +52,11 @@ function AccordionRow({
           aria-expanded={isOpen}
           aria-controls={panelId}
           onClick={onToggle}
-          className="flex w-full items-center justify-between gap-4 px-5 py-4 text-start text-base font-semibold text-slate-900 hover:bg-slate-50"
+          className="group flex w-full items-center justify-between gap-6 py-5 text-start font-display text-base font-semibold tracking-tight text-slate-900 transition-colors duration-300 hover:text-primary-600 sm:text-lg"
         >
           <span>{question}</span>
           <ChevronDownIcon
-            className={`h-5 w-5 flex-shrink-0 text-primary-600 transition-transform duration-200 ${
+            className={`h-5 w-5 flex-shrink-0 text-slate-400 transition-transform duration-500 ease-cinematic group-hover:text-primary-600 ${
               isOpen ? 'rotate-180' : ''
             }`}
           />
@@ -67,7 +67,7 @@ function AccordionRow({
         role="region"
         aria-labelledby={buttonId}
         hidden={!isOpen}
-        className="px-5 pb-5 text-sm leading-relaxed text-slate-600"
+        className="max-w-2xl pb-6 text-sm leading-relaxed text-slate-500"
       >
         {answer}
       </div>

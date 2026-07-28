@@ -13,7 +13,17 @@ export interface Crumb {
  * Accessible breadcrumb trail with BreadcrumbList structured data.
  * Always include "Home" as the first crumb.
  */
-export function Breadcrumbs({ items }: { items: Crumb[] }) {
+export function Breadcrumbs({
+  items,
+  tone = 'light',
+  className = '',
+}: {
+  items: Crumb[];
+  /** `dark` = rendered on a dark cinematic band (PageHero). */
+  tone?: 'light' | 'dark';
+  className?: string;
+}) {
+  const dark = tone === 'dark';
   // Build the schema from crumbs that have a path (plus the current page).
   const schemaCrumbs = items.map((c) => ({
     name: c.name,
@@ -21,27 +31,36 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   }));
 
   return (
-    <nav aria-label="Breadcrumb" className="container-page py-4">
+    <nav aria-label="Breadcrumb" className={`container-page py-4 ${className}`}>
       <JsonLd data={breadcrumbSchema(schemaCrumbs)} />
-      <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+      <ol
+        className={`flex flex-wrap items-center gap-1.5 text-xs uppercase tracking-[0.12em] ${
+          dark ? 'text-white/60' : 'text-slate-500'
+        }`}
+      >
         {items.map((item, i) => {
           const isLast = i === items.length - 1;
           return (
             <li key={i} className="flex items-center gap-1.5">
               {item.href && !isLast ? (
-                <Link href={item.href} className="hover:text-primary-600">
+                <Link
+                  href={item.href}
+                  className={`link-underline ${dark ? 'hover:text-white' : 'hover:text-primary-600'}`}
+                >
                   {item.name}
                 </Link>
               ) : (
                 <span
-                  className={isLast ? 'font-medium text-slate-700' : ''}
+                  className={isLast ? (dark ? 'font-medium text-white' : 'font-medium text-slate-700') : ''}
                   aria-current={isLast ? 'page' : undefined}
                 >
                   {item.name}
                 </span>
               )}
               {!isLast && (
-                <ChevronRightIcon className="h-4 w-4 text-slate-300 rtl:rotate-180" />
+                <ChevronRightIcon
+                  className={`h-3.5 w-3.5 rtl:rotate-180 ${dark ? 'text-white/25' : 'text-slate-300'}`}
+                />
               )}
             </li>
           );

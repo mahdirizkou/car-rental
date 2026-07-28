@@ -69,6 +69,26 @@ export const fr: Dictionary = {
     bullet1: 'Assurance tous risques incluse',
     bullet2: 'Annulation gratuite',
     bullet3: 'Assistance 24/7',
+    exploreFleet: 'Découvrir la flotte',
+    scroll: 'Défiler',
+    statFleetLabel: 'Flotte',
+    statFleetValue: '{count} véhicules',
+    statFromLabel: 'À partir de',
+    statDeliveryLabel: 'Livraison',
+    statDeliveryValue: 'Aéroport & hôtel',
+    quickBookTitle: 'Commencez votre réservation',
+    quickBookNote:
+      'La suite se passe sur WhatsApp — sans compte ni paiement en ligne.',
+  },
+  showcase: {
+    eyebrow: 'La flotte',
+    heading: 'Choisissez la voiture que vous voulez conduire',
+    subtitle:
+      'Chaque véhicule est récent, entièrement assuré et disponible dès aujourd’hui. Sélectionnez une voiture pour la voir en grand.',
+    selectAria: 'Sélectionner un véhicule à afficher',
+    previous: 'Véhicule précédent',
+    next: 'Véhicule suivant',
+    viewAll: 'Voir toute la flotte',
   },
   quickBook: {
     ariaLabel: 'Recherche de réservation rapide',
@@ -85,6 +105,8 @@ export const fr: Dictionary = {
     subtitle: 'Nos véhicules les plus populaires, réservables sur WhatsApp.',
   },
   why: {
+    eyebrow: 'Pourquoi {brand}',
+    closing: 'Cinq minutes entre le message et les clés.',
     heading: 'Pourquoi louer chez {brand} ?',
     subtitle:
       'Nous rendons la location de voiture à {city} simple, transparente et rapide — comme elle devrait l’être.',
@@ -112,6 +134,7 @@ export const fr: Dictionary = {
     noFeesDesc: 'Le prix que vous voyez est le prix que vous payez.',
   },
   testimonials: {
+    eyebrow: 'Leurs mots',
     heading: 'Ce que disent nos clients',
     reviews: 'avis',
     rented: 'Loué',
@@ -120,17 +143,23 @@ export const fr: Dictionary = {
     review: 'Avis',
   },
   faqSection: {
+    eyebrow: 'Bon à savoir',
     heading: 'Questions fréquentes',
     subtitle: 'Tout ce que vous devez savoir avant de réserver.',
     still: 'D’autres questions ?',
     seeAll: 'Voir toutes les FAQ',
   },
   finalCta: {
+    eyebrow: 'C’est parti',
+    statement: 'Votre prochain voyage commence ici.',
+    note: 'Vous poursuivrez dans une conversation WhatsApp avec notre équipe.',
     heading: 'Prêt à prendre la route ?',
     subtitle:
       'Écrivez-nous sur WhatsApp et nous préparerons votre voiture — à l’aéroport, à votre hôtel ou partout à {city}.',
   },
   footer: {
+    statement: 'Votre prochain voyage commence ici.',
+    backToTop: 'Retour en haut',
     company: 'Entreprise',
     browseCars: 'Voir les voitures',
     getInTouch: 'Nous contacter',
@@ -210,6 +239,11 @@ export const fr: Dictionary = {
     datesAvailable: 'Disponible pour vos dates ✓',
     datesUnavailable: 'Désolé — cette voiture est déjà réservée à ces dates.',
     nextAvailable: 'Prochaine disponibilité à partir du {date}.',
+    intro:
+      'Deux étapes : envoyez vos informations, puis finalisez la réservation sur WhatsApp.',
+    whatsappNote:
+      'Sans compte ni paiement en ligne — vous confirmez directement dans la conversation.',
+    yourCar: 'Votre voiture',
   },
   contact: {
     title: 'Contacter {brand}',

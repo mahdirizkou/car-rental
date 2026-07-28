@@ -8,7 +8,7 @@ import { buildMetadata } from '@/lib/seo';
 import { getAllCars } from '@/lib/cars';
 import { FleetBrowser } from '@/components/cars/FleetBrowser';
 import { SkeletonGrid } from '@/components/cars/SkeletonCard';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/layout/PageHero';
 
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
   const locale = (isLocale(params.locale) ? params.locale : 'en') as Locale;
@@ -32,23 +32,17 @@ export default async function CarsPage({ params }: { params: { locale: Locale } 
 
   return (
     <>
-      <Breadcrumbs
-        items={[
+      <PageHero
+        crumbs={[
           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
           { name: dict.breadcrumb.fleet },
         ]}
+        eyebrow={dict.showcase.eyebrow}
+        title={format(dict.fleet.title, { city: siteConfig.city })}
+        subtitle={format(dict.fleet.subtitle, { count: cars.length })}
       />
 
-      <section className="container-page pb-16">
-        <header className="mb-8 max-w-2xl">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            {format(dict.fleet.title, { city: siteConfig.city })}
-          </h1>
-          <p className="mt-3 text-slate-500">
-            {format(dict.fleet.subtitle, { count: cars.length })}
-          </p>
-        </header>
-
+      <section className="container-page py-14 sm:py-16">
         <Suspense fallback={<SkeletonGrid count={6} />}>
           <FleetBrowser cars={cars} locale={locale} />
         </Suspense>

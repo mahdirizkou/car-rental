@@ -365,9 +365,10 @@ components/
   booking/               # WhatsApp buttons, booking modal, sticky bar
   cars/                  # Car card, gallery, filterable fleet browser, skeletons
   contact/               # WhatsApp contact form
-  home/                  # Hero, quick-book, featured, testimonials, FAQ, CTA
+  home/                  # Hero, quick-book, fleet showcase, testimonials, FAQ, CTA
   i18n/                  # Language switcher
-  layout/                # Header, Footer
+  layout/                # Header, Footer, PageHero (shared cinematic page header)
+  motion/                # ⭐ Reveal, ParallaxStage, Magnetic, CinematicIntro
   seo/                   # JSON-LD injector
   ui/                    # Icons, breadcrumbs, trust badges, accordion
 data/                    # ⭐ EDIT THESE: config, cars, reviews, faq, services, blog
@@ -377,12 +378,38 @@ types/                   # Shared TypeScript types
 
 ---
 
+## 🎬 Motion & design system
+
+The site is styled as a cinematic automotive brand: deep `ink` darks for the
+immersive sections, warm `bone` neutrals for the editorial ones, blue as the
+single accent, and WhatsApp green reserved exclusively for booking CTAs
+(`tailwind.config.ts`). Headlines use a display face (Sora), body copy Inter.
+
+All motion is hand-rolled — **no animation library** — and only ever animates
+`opacity` / `transform` / `clip-path`, so nothing causes layout shift:
+
+| Component | What it does |
+| --- | --- |
+| `components/motion/Reveal.tsx` | Scroll reveals (fade / rise / scale / mask / side) via one IntersectionObserver per block. Accepts `delay` for staggering. |
+| `components/motion/ParallaxStage.tsx` | Publishes `--mx`/`--my` (pointer) and `--sy` (scroll progress) as CSS variables; `.parallax-back/mid/front` in `globals.css` turn them into depth. |
+| `components/motion/Magnetic.tsx` | Subtle magnetic pull on primary CTAs. Desktop pointers only. |
+| `components/motion/CinematicIntro.tsx` | ~900 ms brand curtain, once per browser session. Never blocks the page. |
+
+Everything respects `prefers-reduced-motion`: reveals resolve instantly, the
+intro is skipped, and parallax listeners are never attached.
+
+To tone the motion down globally, raise the `duration` defaults in `Reveal`
+or drop a `<Reveal>` wrapper — the content inside is always plain HTML.
+
+---
+
 ## 🛠️ Tech stack
 
 - **Next.js 14** (App Router, Server Components, SSG)
 - **TypeScript**
 - **Tailwind CSS**
-- No database, no backend — WhatsApp handles bookings.
+- **CSS + IntersectionObserver** for all animation (no motion library)
+- **Prisma + PostgreSQL** for the fleet/bookings, WhatsApp for the conversation.
 
 ---
 

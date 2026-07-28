@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, Sora } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import '../globals.css';
 import { siteConfig } from '@/data/config';
@@ -15,11 +15,24 @@ import { pick } from '@/i18n';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { FloatingWhatsApp } from '@/components/booking/FloatingWhatsApp';
+import { CinematicIntro } from '@/components/motion/CinematicIntro';
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { localBusinessSchema } from '@/lib/jsonld';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+
+/**
+ * Display face for headlines, the logo, and prices — a tight modern grotesk
+ * that gives the site its automotive-brand voice. Only three weights are
+ * loaded, so the typographic hierarchy stays disciplined and the payload small.
+ */
+const display = Sora({
+  subsets: ['latin'],
+  display: 'swap',
+  weight: ['500', '600', '700'],
+  variable: '--font-display',
+});
 
 /** Pre-render one copy of the site per language. */
 export function generateStaticParams() {
@@ -47,7 +60,7 @@ export function generateMetadata({
 }
 
 export const viewport: Viewport = {
-  themeColor: '#2563eb',
+  themeColor: '#0a0c0f',
   width: 'device-width',
   initialScale: 1,
 };
@@ -67,9 +80,18 @@ export default function LocaleLayout({
     <html
       lang={localeHtmlLang[locale]}
       dir={localeDirection[locale]}
-      className={inter.variable}
+      className={`${inter.variable} ${display.variable}`}
     >
-      <body className="flex min-h-screen flex-col font-sans">
+      <body className="flex min-h-screen flex-col bg-white font-sans">
+        {/* Scroll reveals start hidden and are shown by JS. Without scripting
+            (or in a text-only client) they must never stay invisible. */}
+        <noscript>
+          <style>{`[data-reveal]{opacity:1!important;transform:none!important}.reveal-mask-inner{clip-path:none!important;transform:none!important}`}</style>
+        </noscript>
+
+        {/* ~900ms brand curtain — decorative, once per session, reduced-motion safe */}
+        <CinematicIntro brand={siteConfig.brand} />
+
         {/* Sitewide LocalBusiness / AutoRental structured data */}
         <JsonLd data={localBusinessSchema(locale)} />
 

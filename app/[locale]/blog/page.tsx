@@ -7,7 +7,7 @@ import { getDictionary } from '@/i18n/getDictionary';
 import { pick, format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { getAllPosts } from '@/data/blog';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/layout/PageHero';
 
 const dateLocale: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', ar: 'ar-MA' };
 
@@ -37,20 +37,17 @@ export default function BlogPage({ params }: { params: { locale: Locale } }) {
 
   return (
     <>
-      <Breadcrumbs
-        items={[
+      <PageHero
+        crumbs={[
           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
           { name: dict.breadcrumb.blog },
         ]}
+        title={dict.blog.title}
+        subtitle={format(dict.blog.subtitle, { country: siteConfig.country })}
       />
 
-      <section className="container-page pb-16">
-        <header className="max-w-2xl">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{dict.blog.title}</h1>
-          <p className="mt-3 text-slate-500">{format(dict.blog.subtitle, { country: siteConfig.country })}</p>
-        </header>
-
-        <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="container-page py-14 sm:py-16">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post, i) => {
             const url = localizedPath(locale, `/blog/${post.slug}`);
             return (

@@ -6,7 +6,7 @@ import { pick, pickList, format, localizedPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { services } from '@/data/services';
 import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/layout/PageHero';
 import { CheckIcon } from '@/components/ui/icons';
 import { FinalCta } from '@/components/home/FinalCta';
 
@@ -29,20 +29,17 @@ export default function ServicesPage({ params }: { params: { locale: Locale } })
 
   return (
     <>
-      <Breadcrumbs
-        items={[
+      <PageHero
+        crumbs={[
           { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
           { name: dict.breadcrumb.services },
         ]}
+        title={t.title}
+        subtitle={format(t.subtitle, { city: siteConfig.city })}
       />
 
-      <section className="container-page pb-8">
-        <header className="max-w-2xl">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{t.title}</h1>
-          <p className="mt-3 text-slate-500">{format(t.subtitle, { city: siteConfig.city })}</p>
-        </header>
-
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+      <section className="container-page py-14 sm:py-16">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {services.map((service) => {
             const title = pick(service.title, locale);
             return (

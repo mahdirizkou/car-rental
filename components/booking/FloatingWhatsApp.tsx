@@ -7,9 +7,13 @@ import { trackWhatsAppClick } from '@/lib/analytics';
 import { WhatsAppIcon } from '@/components/ui/icons';
 
 /**
- * Floating WhatsApp button, fixed to the bottom corner on every page, with a
- * subtle pulse animation. Opens a generic pre-filled chat in the current
- * language. The pulse ring respects prefers-reduced-motion (see globals.css).
+ * Floating WhatsApp button, fixed to the bottom corner on every page. It stays
+ * a quiet circle until you approach it, then expands to reveal the label —
+ * present without shouting. A single slow pulse ring signals "live chat"; it
+ * respects prefers-reduced-motion (see globals.css).
+ *
+ * On car detail pages the sticky booking bar owns the bottom edge, so
+ * globals.css lifts this button above it (`body:has(#sticky-book-bar)`).
  */
 export function FloatingWhatsApp({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
@@ -22,11 +26,17 @@ export function FloatingWhatsApp({ locale }: { locale: Locale }) {
       rel="noopener noreferrer"
       aria-label={dict.common.bookOnWhatsApp}
       onClick={() => trackWhatsAppClick('floating-button', 'floating')}
-      className="group fixed bottom-5 end-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-whatsapp-light text-white shadow-lg transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-whatsapp-light focus-visible:ring-offset-2"
+      className="floating-wa group fixed bottom-5 end-5 z-40 flex h-14 items-center gap-3 rounded-full bg-whatsapp-light px-4 text-white shadow-[0_12px_32px_-12px_rgba(37,211,102,0.9)] transition-all duration-500 ease-cinematic hover:bg-[#1eb85a] focus-visible:ring-2 focus-visible:ring-whatsapp-light focus-visible:ring-offset-2"
     >
-      <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-whatsapp-light opacity-70" />
-      <WhatsAppIcon className="relative h-7 w-7" />
-      <span className="sr-only">{dict.common.bookOnWhatsApp}</span>
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 animate-pulse-ring rounded-full bg-whatsapp-light opacity-60"
+      />
+      <WhatsAppIcon className="relative h-7 w-7 flex-shrink-0" />
+      {/* Label expands on hover/focus (desktop) — never on touch, where space is precious. */}
+      <span className="relative hidden max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold opacity-0 transition-all duration-500 ease-cinematic group-hover:max-w-[14rem] group-hover:opacity-100 group-focus-visible:max-w-[14rem] group-focus-visible:opacity-100 lg:inline-block">
+        {dict.common.bookOnWhatsApp}
+      </span>
     </a>
   );
 }

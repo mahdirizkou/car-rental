@@ -88,13 +88,15 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr]">
       {/* Filters */}
       <aside aria-label={t.filters}>
-        <div className="sticky top-24 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="sticky top-24 space-y-7 rounded-3xl border border-slate-200 bg-white p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">{t.filters}</h2>
+            <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
+              {t.filters}
+            </h2>
             <button
               type="button"
               onClick={resetFilters}
-              className="text-xs font-medium text-primary-600 hover:underline"
+              className="link-underline text-xs font-medium text-primary-600"
             >
               {dict.common.reset}
             </button>
@@ -102,7 +104,9 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
 
           {/* Category */}
           <fieldset>
-            <legend className="mb-2 text-sm font-medium text-slate-700">{t.category}</legend>
+            <legend className="mb-2.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
+              {t.category}
+            </legend>
             <div className="flex flex-wrap gap-2">
               {categoryOptions.map((c) => (
                 <button
@@ -110,9 +114,9 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
                   type="button"
                   aria-pressed={category === c.value}
                   onClick={() => setCategory(c.value)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-full px-3.5 py-2 text-xs font-medium transition-all duration-300 ease-cinematic ${
                     category === c.value
-                      ? 'bg-primary-600 text-white'
+                      ? 'bg-slate-900 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
@@ -124,7 +128,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
 
           {/* Transmission */}
           <div>
-            <label htmlFor="filter-transmission" className="mb-1.5 block text-sm font-medium text-slate-700">
+            <label htmlFor="filter-transmission" className="mb-2 block text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
               {t.transmission}
             </label>
             <select
@@ -143,7 +147,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
 
           {/* Fuel */}
           <div>
-            <label htmlFor="filter-fuel" className="mb-1.5 block text-sm font-medium text-slate-700">
+            <label htmlFor="filter-fuel" className="mb-2 block text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
               {t.fuel}
             </label>
             <select
@@ -162,7 +166,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
 
           {/* Price range */}
           <div>
-            <label htmlFor="filter-price" className="mb-1.5 block text-sm font-medium text-slate-700">
+            <label htmlFor="filter-price" className="mb-2 block text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
               {t.maxPrice}:{' '}
               <span className="font-bold text-primary-600">
                 {formatPrice(maxPrice, siteConfig.currency)}
@@ -177,7 +181,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
               step={50}
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
-              className="w-full accent-primary-600"
+              className="w-full accent-slate-900"
             />
           </div>
         </div>
@@ -185,7 +189,7 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
 
       {/* Results */}
       <div>
-        <p className="mb-4 text-sm text-slate-500" aria-live="polite">
+        <p className="mb-5 text-xs uppercase tracking-[0.16em] text-slate-400" aria-live="polite">
           {loading ? t.updating : countLabel}
         </p>
 
@@ -198,8 +202,8 @@ export function FleetBrowser({ cars, locale }: { cars: Car[]; locale: Locale }) 
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-            <p className="text-lg font-semibold text-slate-700">{t.noMatchTitle}</p>
+          <div className="rounded-3xl border border-dashed border-slate-300 p-14 text-center">
+            <p className="font-display text-lg font-semibold text-slate-900">{t.noMatchTitle}</p>
             <p className="mt-1 text-sm text-slate-500">{t.noMatchText}</p>
             <button type="button" onClick={resetFilters} className="btn-primary mt-4">
               {t.resetFilters}

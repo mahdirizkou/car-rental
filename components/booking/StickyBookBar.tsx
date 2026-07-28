@@ -15,13 +15,18 @@ import { BookCarButton } from '@/components/booking/BookCarButton';
 export function StickyBookBar({ car, locale }: { car: Car; locale: Locale }) {
   const dict = getDictionary(locale);
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
+    <div
+      id="sticky-book-bar"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_24px_-12px_rgba(8,12,20,0.25)] backdrop-blur-xl lg:hidden"
+    >
       <div className="container-page flex items-center justify-between gap-4">
         <div>
-          <p className="text-lg font-extrabold leading-none text-primary-600">
+          <p className="font-display text-lg font-bold leading-none text-slate-900">
             {formatPrice(car.pricePerDay, siteConfig.currency)}
           </p>
-          <p className="text-xs text-slate-400">{dict.common.perDay}</p>
+          <p className="mt-1 text-[0.65rem] uppercase tracking-[0.14em] text-slate-400">
+            {dict.common.perDay}
+          </p>
         </div>
         <BookCarButton
           car={car}

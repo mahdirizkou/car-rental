@@ -73,6 +73,25 @@ export const en = {
     bullet1: 'Full insurance included',
     bullet2: 'Free cancellation',
     bullet3: '24/7 support',
+    exploreFleet: 'Explore the fleet',
+    scroll: 'Scroll',
+    statFleetLabel: 'Fleet',
+    statFleetValue: '{count} vehicles',
+    statFromLabel: 'From',
+    statDeliveryLabel: 'Delivery',
+    statDeliveryValue: 'Airport & hotel',
+    quickBookTitle: 'Start your reservation',
+    quickBookNote: 'It continues in a WhatsApp chat — no account, no online payment.',
+  },
+  showcase: {
+    eyebrow: 'The fleet',
+    heading: 'Pick the one you want to drive',
+    subtitle:
+      'Every vehicle is recent, fully insured and ready today. Select a car to see it in full.',
+    selectAria: 'Select a vehicle to preview',
+    previous: 'Previous vehicle',
+    next: 'Next vehicle',
+    viewAll: 'See the whole fleet',
   },
   quickBook: {
     ariaLabel: 'Quick booking search',
@@ -89,6 +108,8 @@ export const en = {
     subtitle: 'Our most popular vehicles, ready to book on WhatsApp.',
   },
   why: {
+    eyebrow: 'Why {brand}',
+    closing: 'Five minutes from message to keys.',
     heading: 'Why rent with {brand}?',
     subtitle:
       'We make renting a car in {city} simple, transparent, and fast — the way it should be.',
@@ -116,6 +137,7 @@ export const en = {
     noFeesDesc: 'The price you see is the price you pay.',
   },
   testimonials: {
+    eyebrow: 'In their words',
     heading: 'What our customers say',
     reviews: 'reviews',
     rented: 'Rented',
@@ -124,17 +146,23 @@ export const en = {
     review: 'Review',
   },
   faqSection: {
+    eyebrow: 'Good to know',
     heading: 'Frequently asked questions',
     subtitle: 'Everything you need to know before you book.',
     still: 'Still have questions?',
     seeAll: 'See all FAQs',
   },
   finalCta: {
+    eyebrow: 'Start here',
+    statement: 'Your next journey starts here.',
+    note: 'You will continue in a WhatsApp chat with our team.',
     heading: 'Ready to hit the road?',
     subtitle:
       "Message us on WhatsApp and we'll have your car ready — at the airport, your hotel, or anywhere in {city}.",
   },
   footer: {
+    statement: 'Your next journey starts here.',
+    backToTop: 'Back to top',
     company: 'Company',
     browseCars: 'Browse Cars',
     getInTouch: 'Get in touch',
@@ -214,6 +242,9 @@ export const en = {
     datesAvailable: 'Available for your dates ✓',
     datesUnavailable: 'Sorry — this car is already booked for those dates.',
     nextAvailable: 'Next available from {date}.',
+    intro: 'Two steps: send your details, then finish the booking in WhatsApp.',
+    whatsappNote: 'No account, no online payment — you confirm directly in the chat.',
+    yourCar: 'Your car',
   },
   contact: {
     title: 'Contact {brand}',

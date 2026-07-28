@@ -16,15 +16,13 @@ export function TrustBadges({ locale }: { locale: Locale }) {
   ];
 
   return (
-    <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
       {badges.map((badge) => (
         <li
           key={badge.title}
-          className="flex flex-col items-center gap-2 rounded-xl border border-slate-100 bg-white p-5 text-center shadow-sm"
+          className="group flex flex-col gap-3 bg-white p-6 transition-colors duration-500 ease-cinematic hover:bg-bone-50"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-50 text-primary-600">
-            <badge.icon className="h-6 w-6" />
-          </span>
+          <badge.icon className="h-6 w-6 text-primary-600 transition-transform duration-500 ease-cinematic group-hover:-translate-y-0.5" />
           <h3 className="text-sm font-semibold text-slate-900">{badge.title}</h3>
           <p className="text-xs leading-relaxed text-slate-500">{badge.description}</p>
         </li>
