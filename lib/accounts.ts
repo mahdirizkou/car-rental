@@ -37,6 +37,16 @@ const RESERVED_SLUGS = new Set([
   'blog',
   'terms',
   'privacy',
+  // v3 Phase 8: SaaS product site + the demo agency segment.
+  'demo',
+  'pricing',
+  'features',
+  'product',
+  'docs',
+  'legal',
+  'status',
+  'support',
+  'help',
 ]);
 
 /** A URL-safe random token (for password resets and invites). */

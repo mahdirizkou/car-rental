@@ -341,6 +341,39 @@ export const en = {
     contactSubject: 'Subject',
     contactMessage: 'Message',
   },
+
+  /* ---------------------------------------------------------------------- */
+  /* SAAS SITE (FleetChat product pages — landing, pricing, shared shell)     */
+  /* ---------------------------------------------------------------------- */
+  saas: {
+    nav: {
+      product: 'Product',
+      pricing: 'Pricing',
+      demo: 'Live demo',
+      login: 'Log in',
+      startTrial: 'Start free trial',
+      openMenu: 'Open menu',
+      closeMenu: 'Close menu',
+      homeAria: 'FleetChat home',
+    },
+    cta: {
+      startTrial: 'Start free 14-day trial',
+      seeDemo: 'See a live demo',
+      noCard: 'No credit card required',
+      comparePlans: 'Compare all features',
+    },
+    footer: {
+      tagline: 'Booking software and a WhatsApp receptionist for car-rental agencies.',
+      product: 'Product',
+      company: 'Company',
+      legal: 'Legal',
+      rights: '© {year} {brand}. All rights reserved.',
+      demoSite: 'Demo agency site',
+      terms: 'Terms',
+      privacy: 'Privacy',
+      contact: 'Contact',
+    },
+  },
 };
 
 /** The dictionary shape all languages must implement (values widened to string). */

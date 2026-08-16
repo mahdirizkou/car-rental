@@ -3,7 +3,7 @@ import { getFeaturedCars } from '@/lib/cars';
 import { getDefaultAgencyId } from '@/lib/tenant';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { localizedPath } from '@/i18n';
+import { demoPath } from '@/i18n';
 import { CarCard } from '@/components/cars/CarCard';
 
 /**
@@ -24,7 +24,7 @@ export async function FeaturedCars({ locale }: { locale: Locale }) {
             <h2 className="heading-2">{t.featured.heading}</h2>
             <p className="mt-2 text-slate-500">{t.featured.subtitle}</p>
           </div>
-          <Link href={localizedPath(locale, '/cars')} className="btn-outline">
+          <Link href={demoPath(locale, '/cars')} className="btn-outline">
             {t.common.viewAllCars}
           </Link>
         </div>

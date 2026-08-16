@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { siteConfig } from '@/data/config';
 import { locales, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { pick, pickList, format, localizedPath } from '@/i18n';
+import { pick, pickList, format, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { getAllCars, getCarBySlug, getRelatedCars } from '@/lib/cars';
 import { getUnavailableRanges } from '@/lib/availability';
@@ -56,7 +56,7 @@ export async function generateMetadata({
     title,
     description: `${pick(car.description, locale)}`.slice(0, 155),
     locale,
-    path: `/cars/${car.slug}`,
+    path: `/demo/cars/${car.slug}`,
     image: car.images[0].src,
   });
 }
@@ -111,8 +111,8 @@ export default async function CarDetailPage({
 
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
-          { name: dict.breadcrumb.fleet, href: localizedPath(locale, '/cars') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
+          { name: dict.breadcrumb.fleet, href: demoPath(locale, '/cars') },
           { name: car.name },
         ]}
       />
@@ -248,7 +248,7 @@ export default async function CarDetailPage({
           <section className="mt-16">
             <div className="flex items-end justify-between">
               <h2 className="heading-2 text-2xl">{t.similar}</h2>
-              <Link href={localizedPath(locale, '/cars')} className="hidden text-sm font-semibold text-primary-600 hover:underline sm:block">
+              <Link href={demoPath(locale, '/cars')} className="hidden text-sm font-semibold text-primary-600 hover:underline sm:block">
                 {dict.common.viewAll}
               </Link>
             </div>

@@ -4,7 +4,7 @@ import { getCategories } from '@/lib/cars';
 import { getDefaultAgencyId } from '@/lib/tenant';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { format, localizedPath } from '@/i18n';
+import { format, demoPath } from '@/i18n';
 import { genericInquiryMessage, buildWhatsAppLink } from '@/lib/whatsapp';
 import { PhoneIcon, MailIcon, MapPinIcon, WhatsAppIcon } from '@/components/ui/icons';
 
@@ -56,12 +56,12 @@ export async function Footer({ locale }: { locale: Locale }) {
         <nav aria-label={dict.footer.company}>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-white">{dict.footer.company}</h2>
           <ul className="mt-4 space-y-2.5 text-sm">
-            <li><Link href={localizedPath(locale, '/cars')} className="hover:text-white">{dict.nav.fleet}</Link></li>
-            <li><Link href={localizedPath(locale, '/services')} className="hover:text-white">{dict.nav.services}</Link></li>
-            <li><Link href={localizedPath(locale, '/about')} className="hover:text-white">{dict.nav.about}</Link></li>
-            <li><Link href={localizedPath(locale, '/blog')} className="hover:text-white">{dict.nav.blog}</Link></li>
-            <li><Link href={localizedPath(locale, '/faq')} className="hover:text-white">{dict.nav.faq}</Link></li>
-            <li><Link href={localizedPath(locale, '/contact')} className="hover:text-white">{dict.nav.contact}</Link></li>
+            <li><Link href={demoPath(locale, '/cars')} className="hover:text-white">{dict.nav.fleet}</Link></li>
+            <li><Link href={demoPath(locale, '/services')} className="hover:text-white">{dict.nav.services}</Link></li>
+            <li><Link href={demoPath(locale, '/about')} className="hover:text-white">{dict.nav.about}</Link></li>
+            <li><Link href={demoPath(locale, '/blog')} className="hover:text-white">{dict.nav.blog}</Link></li>
+            <li><Link href={demoPath(locale, '/faq')} className="hover:text-white">{dict.nav.faq}</Link></li>
+            <li><Link href={demoPath(locale, '/contact')} className="hover:text-white">{dict.nav.contact}</Link></li>
           </ul>
         </nav>
 
@@ -71,7 +71,7 @@ export async function Footer({ locale }: { locale: Locale }) {
           <ul className="mt-4 space-y-2.5 text-sm">
             {categories.map((cat) => (
               <li key={cat}>
-                <Link href={`${localizedPath(locale, '/cars')}?category=${cat}`} className="hover:text-white">
+                <Link href={`${demoPath(locale, '/cars')}?category=${cat}`} className="hover:text-white">
                   {dict.categoriesPlural[cat]}
                 </Link>
               </li>
@@ -92,8 +92,8 @@ export async function Footer({ locale }: { locale: Locale }) {
             {dict.header.whatsappCta}
           </a>
           <ul className="mt-6 space-y-2.5 text-sm">
-            <li><Link href={localizedPath(locale, '/terms')} className="hover:text-white">{dict.footer.terms}</Link></li>
-            <li><Link href={localizedPath(locale, '/privacy')} className="hover:text-white">{dict.footer.privacy}</Link></li>
+            <li><Link href={demoPath(locale, '/terms')} className="hover:text-white">{dict.footer.terms}</Link></li>
+            <li><Link href={demoPath(locale, '/privacy')} className="hover:text-white">{dict.footer.privacy}</Link></li>
           </ul>
         </div>
       </div>

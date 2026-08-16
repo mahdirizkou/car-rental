@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { siteConfig } from '@/data/config';
 import { isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { format, localizedPath } from '@/i18n';
+import { format, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { faqs } from '@/data/faq';
 import { Accordion } from '@/components/ui/Accordion';
@@ -19,7 +19,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
     title: format(meta.faqTitle, vars),
     description: format(meta.faqDesc, vars),
     locale,
-    path: '/faq',
+    path: '/demo/faq',
   });
 }
 
@@ -34,7 +34,7 @@ export default function FaqPage({ params }: { params: { locale: Locale } }) {
 
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
           { name: dict.breadcrumb.faq },
         ]}
       />

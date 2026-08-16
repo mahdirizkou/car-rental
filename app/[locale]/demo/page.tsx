@@ -22,7 +22,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
     title: format(meta.homeTitle, { city: siteConfig.city, brand: siteConfig.brand }),
     description: pick(siteConfig.tagline, locale),
     locale,
-    path: '',
+    path: '/demo',
   });
 }
 

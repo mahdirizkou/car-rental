@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { siteConfig } from '@/data/config';
 import { isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { format, localizedPath } from '@/i18n';
+import { format, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { genericInquiryMessage } from '@/lib/whatsapp';
 import { ContactForm } from '@/components/contact/ContactForm';
@@ -18,7 +18,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
     title: format(meta.contactTitle, vars),
     description: format(meta.contactDesc, vars),
     locale,
-    path: '/contact',
+    path: '/demo/contact',
   });
 }
 
@@ -31,7 +31,7 @@ export default function ContactPage({ params }: { params: { locale: Locale } }) 
     <>
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
           { name: dict.breadcrumb.contact },
         ]}
       />

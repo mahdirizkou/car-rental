@@ -37,7 +37,8 @@ export function localBusinessSchema(locale: Locale) {
     '@id': `${siteConfig.url}/#business`,
     name: siteConfig.brand,
     description: pick(siteConfig.tagline, locale),
-    url: `${siteConfig.url}/${locale}`,
+    // The demo agency site lives under /{locale}/demo (the SaaS landing owns /{locale}).
+    url: `${siteConfig.url}/${locale}/demo`,
     telephone: siteConfig.phone,
     email: siteConfig.email,
     image: `${siteConfig.url}${siteConfig.ogImage}`,
@@ -83,7 +84,7 @@ export function carSchema(car: Car, locale: Locale) {
       availability: car.available
         ? 'https://schema.org/InStock'
         : 'https://schema.org/OutOfStock',
-      url: `${siteConfig.url}/${locale}/cars/${car.slug}`,
+      url: `${siteConfig.url}/${locale}/demo/cars/${car.slug}`,
       priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
       seller: { '@id': `${siteConfig.url}/#business` },
     },
@@ -150,7 +151,7 @@ export function articleSchema(post: BlogPost, locale: Locale) {
         url: `${siteConfig.url}${siteConfig.ogImage}`,
       },
     },
-    mainEntityOfPage: `${siteConfig.url}/${locale}/blog/${post.slug}`,
+    mainEntityOfPage: `${siteConfig.url}/${locale}/demo/blog/${post.slug}`,
   };
 }
 

@@ -337,4 +337,38 @@ export const fr: Dictionary = {
     contactSubject: 'Objet',
     contactMessage: 'Message',
   },
+
+  /* ---------------------------------------------------------------------- */
+  /* SITE SAAS (pages produit FleetChat — accueil, tarifs, coquille commune)  */
+  /* ---------------------------------------------------------------------- */
+  saas: {
+    nav: {
+      product: 'Produit',
+      pricing: 'Tarifs',
+      demo: 'Démo en ligne',
+      login: 'Connexion',
+      startTrial: 'Essai gratuit',
+      openMenu: 'Ouvrir le menu',
+      closeMenu: 'Fermer le menu',
+      homeAria: 'Accueil FleetChat',
+    },
+    cta: {
+      startTrial: 'Démarrer l’essai gratuit de 14 jours',
+      seeDemo: 'Voir une démo en ligne',
+      noCard: 'Aucune carte bancaire requise',
+      comparePlans: 'Comparer toutes les fonctionnalités',
+    },
+    footer: {
+      tagline:
+        'Logiciel de réservation et réceptionniste WhatsApp pour les agences de location de voitures.',
+      product: 'Produit',
+      company: 'Entreprise',
+      legal: 'Mentions légales',
+      rights: '© {year} {brand}. Tous droits réservés.',
+      demoSite: 'Site de l’agence de démonstration',
+      terms: 'Conditions',
+      privacy: 'Confidentialité',
+      contact: 'Contact',
+    },
+  },
 };

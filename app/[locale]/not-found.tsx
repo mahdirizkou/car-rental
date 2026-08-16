@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { isLocale, defaultLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { localizedPath } from '@/i18n';
+import { localizedPath, demoPath } from '@/i18n';
 
 /**
  * Localized 404 page. `not-found.tsx` doesn't receive route params, so we
@@ -25,9 +25,10 @@ export default function LocaleNotFound() {
       <p className="mx-auto mt-3 max-w-md text-slate-500">{t.text}</p>
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
+        {/* Home is the SaaS landing; fleet/contact belong to the demo agency site. */}
         <Link href={localizedPath(locale, '/')} className="btn-primary">{t.backHome}</Link>
-        <Link href={localizedPath(locale, '/cars')} className="btn-outline">{t.browseFleet}</Link>
-        <Link href={localizedPath(locale, '/contact')} className="btn-outline">{t.contactUs}</Link>
+        <Link href={demoPath(locale, '/cars')} className="btn-outline">{t.browseFleet}</Link>
+        <Link href={demoPath(locale, '/contact')} className="btn-outline">{t.contactUs}</Link>
       </div>
     </section>
   );

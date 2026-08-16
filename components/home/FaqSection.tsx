@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { faqs } from '@/data/faq';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { localizedPath } from '@/i18n';
+import { demoPath } from '@/i18n';
 import { Accordion } from '@/components/ui/Accordion';
 
 /**
@@ -25,7 +25,7 @@ export function FaqSection({ locale }: { locale: Locale }) {
           <Accordion items={preview} locale={locale} />
           <p className="mt-6 text-center text-sm text-slate-500">
             {t.still}{' '}
-            <Link href={localizedPath(locale, '/faq')} className="font-semibold text-primary-600 hover:underline">
+            <Link href={demoPath(locale, '/faq')} className="font-semibold text-primary-600 hover:underline">
               {t.seeAll}
             </Link>
           </p>

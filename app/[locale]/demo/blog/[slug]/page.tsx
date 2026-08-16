@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { siteConfig } from '@/data/config';
 import { locales, isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { pick, pickList, localizedPath } from '@/i18n';
+import { pick, pickList, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { getAllPosts, getPostBySlug } from '@/data/blog';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
@@ -34,7 +34,7 @@ export function generateMetadata({
     title: `${pick(post.title, locale)} | ${siteConfig.brand}`.slice(0, 65),
     description: pick(post.excerpt, locale).slice(0, 155),
     locale,
-    path: `/blog/${post.slug}`,
+    path: `/demo/blog/${post.slug}`,
     image: post.coverImage.src,
   });
 }
@@ -62,8 +62,8 @@ export default function BlogPostPage({
 
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
-          { name: dict.breadcrumb.blog, href: localizedPath(locale, '/blog') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
+          { name: dict.breadcrumb.blog, href: demoPath(locale, '/blog') },
           { name: pick(post.title, locale) },
         ]}
       />
@@ -96,7 +96,7 @@ export default function BlogPostPage({
         </div>
 
         <div className="mt-10 border-t border-slate-200 pt-6">
-          <Link href={localizedPath(locale, '/blog')} className="text-sm font-semibold text-primary-600 hover:underline">
+          <Link href={demoPath(locale, '/blog')} className="text-sm font-semibold text-primary-600 hover:underline">
             {dict.blog.backToAll}
           </Link>
         </div>

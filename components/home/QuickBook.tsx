@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { siteConfig } from '@/data/config';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { pick, localizedPath } from '@/i18n';
+import { pick, demoPath } from '@/i18n';
 import { buildWhatsAppLink, buildQuickBookMessage } from '@/lib/whatsapp';
 import { trackWhatsAppClick } from '@/lib/analytics';
 import { WhatsAppIcon, MapPinIcon, CalendarIcon } from '@/components/ui/icons';
@@ -56,7 +56,7 @@ export function QuickBook({ locale }: { locale: Locale }) {
 
   const browseFleet = () => {
     const query = category ? `?category=${category}` : '';
-    router.push(`${localizedPath(locale, '/cars')}${query}`);
+    router.push(`${demoPath(locale, '/cars')}${query}`);
   };
 
   return (

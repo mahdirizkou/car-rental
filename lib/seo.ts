@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { siteConfig } from '@/data/config';
+import { siteUrl } from '@/lib/site-url';
 import type { Locale } from '@/i18n/config';
 import { locales, defaultLocale, localeOgLocale } from '@/i18n/config';
 
@@ -27,6 +28,11 @@ interface PageMetaInput {
   image?: string;
   /** Set true on legal/utility pages you don't want indexed. */
   noindex?: boolean;
+  /**
+   * OG site name. Defaults to the demo agency's brand; the SaaS product pages
+   * pass the product name so they never advertise the demo agency.
+   */
+  siteName?: string;
 }
 
 export function buildMetadata({
@@ -36,20 +42,24 @@ export function buildMetadata({
   path,
   image,
   noindex,
+  siteName,
 }: PageMetaInput): Metadata {
-  const canonical = `${siteConfig.url}/${locale}${path}`;
+  // Resolve per-request so preview deployments get their own host rather than a
+  // stale one baked in at build time (see lib/site-url.ts).
+  const base = siteUrl();
+  const canonical = `${base}/${locale}${path}`;
 
   // hreflang alternates: one localized URL per language + x-default.
   const languages: Record<string, string> = {};
   for (const loc of locales) {
-    languages[loc] = `${siteConfig.url}/${loc}${path}`;
+    languages[loc] = `${base}/${loc}${path}`;
   }
-  languages['x-default'] = `${siteConfig.url}/${defaultLocale}${path}`;
+  languages['x-default'] = `${base}/${defaultLocale}${path}`;
 
   const absoluteImage = image
     ? image.startsWith('http')
       ? image
-      : `${siteConfig.url}${image}`
+      : `${base}${image}`
     : undefined;
 
   const images = absoluteImage
@@ -70,7 +80,7 @@ export function buildMetadata({
       title,
       description,
       url: canonical,
-      siteName: siteConfig.brand,
+      siteName: siteName ?? siteConfig.brand,
       type: 'website',
       locale: localeOgLocale[locale],
       ...(images ? { images } : {}),

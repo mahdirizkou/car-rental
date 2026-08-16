@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { siteConfig } from '@/data/config';
 import { isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { format, localizedPath } from '@/i18n';
+import { format, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 
@@ -13,7 +13,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
     title: format(meta.privacyTitle, { brand: siteConfig.brand }),
     description: `How ${siteConfig.brand} collects, uses and protects your personal data when you rent a car or contact us.`,
     locale,
-    path: '/privacy',
+    path: '/demo/privacy',
     noindex: true,
   });
 }
@@ -67,7 +67,7 @@ export default function PrivacyPage({ params }: { params: { locale: Locale } }) 
     <>
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
           { name: dict.breadcrumb.privacy },
         ]}
       />

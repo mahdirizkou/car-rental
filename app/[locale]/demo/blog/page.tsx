@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { siteConfig } from '@/data/config';
 import { isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { pick, format, localizedPath } from '@/i18n';
+import { pick, format, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { getAllPosts } from '@/data/blog';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
@@ -19,7 +19,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
     title: format(meta.blogTitle, vars),
     description: format(meta.blogDesc, vars),
     locale,
-    path: '/blog',
+    path: '/demo/blog',
   });
 }
 
@@ -39,7 +39,7 @@ export default function BlogPage({ params }: { params: { locale: Locale } }) {
     <>
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
           { name: dict.breadcrumb.blog },
         ]}
       />
@@ -52,7 +52,7 @@ export default function BlogPage({ params }: { params: { locale: Locale } }) {
 
         <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post, i) => {
-            const url = localizedPath(locale, `/blog/${post.slug}`);
+            const url = demoPath(locale, `/blog/${post.slug}`);
             return (
               <article key={post.slug} className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
                 <Link href={url} className="relative block aspect-[16/9] overflow-hidden bg-slate-100">

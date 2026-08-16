@@ -4,7 +4,7 @@ import type { Car } from '@/types';
 import { siteConfig } from '@/data/config';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { pick, localizedPath } from '@/i18n';
+import { pick, demoPath } from '@/i18n';
 import { formatPrice } from '@/lib/pricing';
 import { BookCarButton } from '@/components/booking/BookCarButton';
 import { UsersIcon, GearIcon, FuelIcon, LuggageIcon } from '@/components/ui/icons';
@@ -24,7 +24,7 @@ export function CarCard({
   priority?: boolean;
 }) {
   const dict = getDictionary(locale);
-  const detailUrl = localizedPath(locale, `/cars/${car.slug}`);
+  const detailUrl = demoPath(locale, `/cars/${car.slug}`);
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">

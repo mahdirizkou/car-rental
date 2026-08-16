@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { siteConfig } from '@/data/config';
 import { isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { format, localizedPath } from '@/i18n';
+import { format, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { getAllCars } from '@/lib/cars';
 import { getDefaultAgencyId } from '@/lib/tenant';
@@ -19,7 +19,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
     title: format(meta.fleetTitle, vars),
     description: format(meta.fleetDesc, vars),
     locale,
-    path: '/cars',
+    path: '/demo/cars',
   });
 }
 
@@ -36,7 +36,7 @@ export default async function CarsPage({ params }: { params: { locale: Locale } 
     <>
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
           { name: dict.breadcrumb.fleet },
         ]}
       />

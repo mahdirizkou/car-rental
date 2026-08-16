@@ -11,6 +11,16 @@ export function localizedPath(locale: Locale, path: string): string {
 }
 
 /**
+ * Build an internal href for the DEMO agency site, which lives under a literal
+ * `/demo` segment so the SaaS landing page can own `/{locale}`.
+ * demoPath('fr', '/cars') → '/fr/demo/cars'; demoPath('en', '') → '/en/demo'
+ */
+export function demoPath(locale: Locale, path: string): string {
+  const clean = path === '/' ? '' : path;
+  return `/${locale}/demo${clean}`;
+}
+
+/**
  * A piece of text available in every supported language.
  * Example: { en: 'Economy', fr: 'Économique', ar: 'اقتصادية' }
  */

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { siteConfig } from '@/data/config';
 import { isLocale, type Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { pick, pickList, format, localizedPath } from '@/i18n';
+import { pick, pickList, format, demoPath } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { services } from '@/data/services';
 import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
@@ -18,7 +18,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
     title: format(meta.servicesTitle, vars),
     description: format(meta.servicesDesc, vars),
     locale,
-    path: '/services',
+    path: '/demo/services',
   });
 }
 
@@ -31,7 +31,7 @@ export default function ServicesPage({ params }: { params: { locale: Locale } })
     <>
       <Breadcrumbs
         items={[
-          { name: dict.breadcrumb.home, href: localizedPath(locale, '/') },
+          { name: dict.breadcrumb.home, href: demoPath(locale, '/') },
           { name: dict.breadcrumb.services },
         ]}
       />

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { siteConfig } from '@/data/config';
 import type { Locale } from '@/i18n/config';
 import { getDictionary } from '@/i18n/getDictionary';
-import { localizedPath } from '@/i18n';
+import { demoPath } from '@/i18n';
 import { genericInquiryMessage } from '@/lib/whatsapp';
 import { WhatsAppButton } from '@/components/booking/WhatsAppButton';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
@@ -21,12 +21,12 @@ export function Header({ locale }: { locale: Locale }) {
   const [open, setOpen] = useState(false);
 
   const navLinks = [
-    { href: localizedPath(locale, '/cars'), label: dict.nav.fleet },
-    { href: localizedPath(locale, '/services'), label: dict.nav.services },
-    { href: localizedPath(locale, '/about'), label: dict.nav.about },
-    { href: localizedPath(locale, '/blog'), label: dict.nav.blog },
-    { href: localizedPath(locale, '/faq'), label: dict.nav.faq },
-    { href: localizedPath(locale, '/contact'), label: dict.nav.contact },
+    { href: demoPath(locale, '/cars'), label: dict.nav.fleet },
+    { href: demoPath(locale, '/services'), label: dict.nav.services },
+    { href: demoPath(locale, '/about'), label: dict.nav.about },
+    { href: demoPath(locale, '/blog'), label: dict.nav.blog },
+    { href: demoPath(locale, '/faq'), label: dict.nav.faq },
+    { href: demoPath(locale, '/contact'), label: dict.nav.contact },
   ];
 
   return (
@@ -34,7 +34,7 @@ export function Header({ locale }: { locale: Locale }) {
       <div className="container-page flex h-[var(--header-height)] items-center justify-between gap-4">
         {/* Logo */}
         <Link
-          href={localizedPath(locale, '/')}
+          href={demoPath(locale, '/')}
           className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900"
           aria-label={`${siteConfig.brand} — ${dict.header.homeAria}`}
         >
